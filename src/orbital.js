@@ -10,10 +10,15 @@ import * as THREE from 'three';
 // Z 32.909 m, inclinación -10°, 55.1° de campo vertical, 16:9.
 const TM = { cx: -62.971, cy: 247.468, R: 128.025, z: 32.909, pitch: -10, fov: 55.1 }; // pitch -10 de Twinmotion; trim -1.1 = ajuste medido sobre la foto 000
 const OFF = { x: 68.729, y: 40.710, z: -274.899 };
-// Solo las fotos de Twinmotion, una cada 3° (entrega del 1-dic-2026; faltan 99° y 288°), sin cuadros generados.
-const FRAMES = [...Array(120).keys()].map((i) => i * 3).filter((a) => a !== 99 && a !== 288);
+// Solo las fotos de Twinmotion, una cada 3° (entrega del 1-dic-2026), sin cuadros generados. En la entrega falta 99°
+// y varias fotos repiten la vista de una anterior (Twinmotion no movió la cámara): esas se omiten, porque con la
+// cámara de su nombre los prismas quedarían corridos. La 291 muestra en realidad la vista de 288°.
+const REPETIDAS = new Set([9, 24, 27, 36, 39, 51, 57, 72, 87, 93, 102, 114, 123, 138, 153, 156, 162, 168, 177, 186, 201,
+  216, 219, 228, 231, 243, 249, 264, 279, 282, 294, 306, 312, 327, 342, 348, 354, 357]);
+const ARCHIVO = { 288: 291 }; // ángulo real -> número del archivo
+const FRAMES = [...Array(120).keys()].map((i) => i * 3).filter((a) => a !== 99 && a !== 291 && !REPETIDAS.has(a));
 const VERSION = '20261201'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
-const url = (a) => `/orbital/ALMAR_ORBITAL_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
+const url = (a) => `/orbital/ALMAR_ORBITAL_${String(ARCHIVO[a] ?? a).padStart(3, '0')}.jpg?v=${VERSION}`;
 const params = new URLSearchParams(location.search);
 
 export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeave }) {
@@ -106,7 +111,7 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     }, 60);
   }
 
-  // arrastrar en horizontal gira; cada 4 px un ángulo de 1° (una foto nueva cada 12 px)
+  // arrastrar en horizontal gira; cada 4 px un ángulo de 1° (una foto nueva cada 12 px o más)
   let dragX = null, acc = 0;
   canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
   addEventListener('pointermove', (e) => {
