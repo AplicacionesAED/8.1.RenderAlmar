@@ -3,7 +3,7 @@ import almar from '../data/almar_units.json';
 // Presentación comercial: barra lateral flotante con secciones numeradas sobre la escena 3D.
 // Cada sección decide qué muestra la escena (órbita realista o modelo 3D) y qué capa de contenido va encima.
 // Los textos marcados como provisionales esperan el contenido real de Almar.
-const ORB = (a) => `/orbital/ALMAR_ORBITAL_${String(a).padStart(3, '0')}.jpg?v=20261125`;
+const ORB = (a) => `/orbital/ALMAR_ORBITAL_${String(a).padStart(3, '0')}.jpg?v=20261201`;
 const SECTIONS = [
   ['inicio', 'Inicio'], ['nosotros', 'Nosotros'], ['ubicacion', 'Ubicación'], ['zonas', 'Zonas comunes'],
   ['unidades', 'Unidades'], ['disponibilidad', 'Disponibilidad'], ['contacto', 'Contacto'],
@@ -57,7 +57,7 @@ export function createShowcase({ setMode }) {
     <p class="note">*Render ilustrativo</p>`;
   secs.nosotros.innerHTML = `
     <div class="split">
-      <div class="split-img" style="background-image:url('${ORB(265)}')"><p class="note">*Render ilustrativo</p></div>
+      <div class="split-img" style="background-image:url('${ORB(264)}')"><p class="note">*Render ilustrativo</p></div>
       <div class="split-text dark">
         <p class="eyebrow">02 — Sobre el proyecto</p>
         <h2>Vivir entre el mar y el bosque.</h2>

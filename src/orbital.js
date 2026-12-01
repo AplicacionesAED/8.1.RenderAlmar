@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Órbita realista: fondo = fotos renderizadas en Twinmotion (72 vistas cada 5°, ver public/orbital) y encima el IFC en vivo.
+// Órbita realista: fondo = fotos renderizadas en Twinmotion (120 vistas cada 3°, ver public/orbital) y encima el IFC en vivo.
 // El IFC no se ve: solo escribe profundidad (para que los edificios tapen los prismas) y los prismas de apartamentos se
 // dibujan después, con la misma cámara de cada foto.
 //
@@ -10,11 +10,11 @@ import * as THREE from 'three';
 // Z 32.909 m, inclinación -10°, 55.1° de campo vertical, 16:9.
 const TM = { cx: -62.971, cy: 247.468, R: 128.025, z: 32.909, pitch: -10, fov: 55.1 }; // pitch -10 de Twinmotion; trim -1.1 = ajuste medido sobre la foto 000
 const OFF = { x: 68.729, y: 40.710, z: -274.899 };
-// Una foto por grado: las múltiplos de 5° son las de Twinmotion (falta 290° en la entrega); las demás son cuadros
-// intermedios generados con interpolación (RIFE) entre cada par de fotos vecinas.
+// Una foto por grado: las múltiplos de 3° son las de Twinmotion (entrega del 1-dic-2026; faltan 99° y 288°); las demás
+// son cuadros intermedios generados con interpolación (RIFE) entre cada par de fotos vecinas.
 const FRAMES = [...Array(360).keys()];
-const isKey = (a) => a % 5 === 0 && a !== 290;
-const VERSION = '20261125'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
+const isKey = (a) => a % 3 === 0 && a !== 99 && a !== 288;
+const VERSION = '20261201'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital/ALMAR_ORBITAL_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 const params = new URLSearchParams(location.search);
 
@@ -78,7 +78,7 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
   function preload() {
     if (state.started) return;
     state.started = true;
-    // primero las de Twinmotion (cada 5°) y luego las intermedias; en cada grupo, las más cercanas al ángulo actual
+    // primero las de Twinmotion (cada 3°) y luego las intermedias; en cada grupo, las más cercanas al ángulo actual
     const order = [...FRAMES].sort((a, b) => (isKey(b) - isKey(a)) || gap(a, state.want) - gap(b, state.want));
     for (const f of order) {
       const im = new Image();
