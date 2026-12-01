@@ -10,10 +10,8 @@ import * as THREE from 'three';
 // Z 32.909 m, inclinación -10°, 55.1° de campo vertical, 16:9.
 const TM = { cx: -62.971, cy: 247.468, R: 128.025, z: 32.909, pitch: -10, fov: 55.1 }; // pitch -10 de Twinmotion; trim -1.1 = ajuste medido sobre la foto 000
 const OFF = { x: 68.729, y: 40.710, z: -274.899 };
-// Una foto por grado: las múltiplos de 3° son las de Twinmotion (entrega del 1-dic-2026; faltan 99° y 288°); las demás
-// son cuadros intermedios generados con interpolación (RIFE) entre cada par de fotos vecinas.
-const FRAMES = [...Array(360).keys()];
-const isKey = (a) => a % 3 === 0 && a !== 99 && a !== 288;
+// Solo las fotos de Twinmotion, una cada 3° (entrega del 1-dic-2026; faltan 99° y 288°), sin cuadros generados.
+const FRAMES = [...Array(120).keys()].map((i) => i * 3).filter((a) => a !== 99 && a !== 288);
 const VERSION = '20261201'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital/ALMAR_ORBITAL_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 const params = new URLSearchParams(location.search);
@@ -78,8 +76,8 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
   function preload() {
     if (state.started) return;
     state.started = true;
-    // primero las de Twinmotion (cada 3°) y luego las intermedias; en cada grupo, las más cercanas al ángulo actual
-    const order = [...FRAMES].sort((a, b) => (isKey(b) - isKey(a)) || gap(a, state.want) - gap(b, state.want));
+    // las más cercanas al ángulo actual primero
+    const order = [...FRAMES].sort((a, b) => gap(a, state.want) - gap(b, state.want));
     for (const f of order) {
       const im = new Image();
       im.onload = () => {
@@ -92,23 +90,23 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     }
   }
 
-  // Los cuadros intermedios tienen defectos en fachadas repetitivas (la interpolación confunde balcones vecinos), así
-  // que solo se usan en movimiento: al soltar o con las flechas la vista se desliza grado a grado hasta una foto real.
-  const KEYS = FRAMES.filter(isKey);
+  // Al soltar o con las flechas la vista pasa foto a foto hasta la de destino.
+  const KEYS = FRAMES;
   let glide = null, glideTarget = 0;
   function glideTo(target) {
     clearInterval(glide);
     glideTarget = target;
-    let a = Math.round(state.want);
+    let i = KEYS.indexOf(nearest(state.want));
+    const j = KEYS.indexOf(target), n = KEYS.length;
     glide = setInterval(() => {
-      const d = ((target - a + 540) % 360) - 180;
+      const d = ((j - i + n + n / 2) % n) - n / 2;
       if (Math.abs(d) < 1) { clearInterval(glide); glide = null; showFrame(target); return; }
-      a = (a + Math.sign(d) + 360) % 360;
-      showFrame(a);
-    }, 30);
+      i = (i + Math.sign(d) + n) % n;
+      showFrame(KEYS[i]);
+    }, 60);
   }
 
-  // arrastrar en horizontal gira; cada 4 px un ángulo de 1° (una foto nueva cada 4 px)
+  // arrastrar en horizontal gira; cada 4 px un ángulo de 1° (una foto nueva cada 12 px)
   let dragX = null, acc = 0;
   canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
   addEventListener('pointermove', (e) => {
