@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import DRON from '../data/orbital_dron.json';
 
-// Órbita realista: fondo = fotogramas del video de dron DJI_0682 (órbita del 2-dic-2026, ver public/orbital_dron) y
-// encima el IFC en vivo. El IFC no se ve: solo escribe profundidad (para que los edificios tapen los prismas) y los
-// prismas de apartamentos se dibujan después, con la misma cámara de cada fotograma.
+// Órbita realista: fondo = fotogramas del video de dron DJI_0682 (órbita del 2-dic-2026, ver public/orbital_dron) con
+// los renders de Twinmotion montados encima, y el IFC en vivo. El IFC no se ve: solo escribe profundidad (para que los
+// edificios tapen los prismas) y los prismas de apartamentos se dibujan después, con la misma cámara de cada fotograma.
 //
-// Un fotograma por grado de órbita (ángulo visto desde el pivote "Todas": 0° al sur, crece hacia el este; faltan
-// 141°-147°, donde empieza y termina el vuelo). La cámara de cada uno sale de COLMAP (fotogramas sin distorsión de lente,
-// modelo pinhole) ubicada en la escena con el GPS del vuelo y el DSM de la ortofoto: data/orbital_dron.json.
-const FRAMES = Object.keys(DRON.poses).map(Number).sort((a, b) => a - b);
-const VERSION = '20261202'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
+// Un fotograma por grado de órbita (ángulo visto desde el pivote "Todas": 0° al sur, crece hacia el este). La cámara de
+// cada uno sale de COLMAP (fotogramas sin distorsión de lente, modelo pinhole) ubicada en la escena con el GPS del vuelo
+// y el DSM de la ortofoto: data/orbital_dron.json. Sobre cada fotograma va el proyecto tomado de las vistas de render
+// de la órbita de 3° (proyectadas sobre el IFC y mezcladas por cercanía de punto de vista). Solo se usa el arco donde
+// el dron pasó cerca del punto de vista de los renders (190°-305°); en el resto el montaje se deforma. El giro no da la
+// vuelta completa: se detiene en los extremos del arco.
+const ARC = [190, 305];
+const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a >= ARC[0] && a <= ARC[1]).sort((a, b) => a - b);
+const VERSION = '20261202b'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital_dron/DRON_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 // proyección pinhole (fx ≠ fy): campo vertical por fy y aspecto de proyección corregido por fy/fx
 const ASPECT = DRON.width / DRON.height;
@@ -20,7 +24,7 @@ const params = new URLSearchParams(location.search);
 export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeave }) {
   const img = document.getElementById('orbimg');
   const info = document.getElementById('orbinfo');
-  const state = { active: false, angle: 0, want: 0, loaded: new Set(), started: false };
+  const state = { active: false, angle: 270, want: 270, loaded: new Set(), started: false };
   // máscara de profundidad: invisible; con ?calib se ve el IFC en magenta translúcido para ajustar la alineación
   const mask = params.has('calib')
     ? new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.35, depthWrite: true })
@@ -92,33 +96,32 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     clearInterval(glide);
     glideTarget = target;
     let i = KEYS.indexOf(nearest(state.want));
-    const j = KEYS.indexOf(target), n = KEYS.length;
+    const j = KEYS.indexOf(target);
     glide = setInterval(() => {
-      const d = ((j - i + n + n / 2) % n) - n / 2;
-      if (Math.abs(d) < 1) { clearInterval(glide); glide = null; showFrame(target); return; }
-      i = (i + Math.sign(d) + n) % n;
+      if (i === j) { clearInterval(glide); glide = null; showFrame(target); return; }
+      i += Math.sign(j - i);
       showFrame(KEYS[i]);
     }, 30);
   }
 
-  // arrastrar en horizontal gira; cada 4 px un ángulo de 1° (una foto nueva cada 4 px)
+  // arrastrar en horizontal gira dentro del arco; cada 4 px un ángulo de 1° (una foto nueva cada 4 px)
   let dragX = null, acc = 0;
   canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
   addEventListener('pointermove', (e) => {
     if (!state.active || dragX === null) return;
     acc -= (e.clientX - dragX) * 0.25; // arrastrar a la derecha: la cámara se mueve a la izquierda (ángulo menor)
     dragX = e.clientX;
-    acc = ((acc % 360) + 360) % 360;
+    acc = Math.min(ARC[1], Math.max(ARC[0], acc));
     if (nearest(acc) !== state.angle) showFrame(acc);
   });
   addEventListener('pointerup', () => { if (dragX !== null) glideTo(nearest(state.want, KEYS)); dragX = null; });
   addEventListener('keydown', (e) => {
     if (!state.active) return;
-    // 5 fotos (≈5°) a partir del ángulo pedido (o del destino, si ya se está deslizando): funciona aunque la foto
-    // no haya llegado y permite encadenar varias pulsaciones
-    const i = KEYS.indexOf(glide ? glideTarget : nearest(state.want, KEYS)), n = KEYS.length;
-    if (e.code === 'ArrowLeft') glideTo(KEYS[(i + 5) % n]);
-    if (e.code === 'ArrowRight') glideTo(KEYS[(i - 5 + n) % n]);
+    // 5 fotos (≈5°) a partir del ángulo pedido (o del destino, si ya se está deslizando), hasta el extremo del arco:
+    // funciona aunque la foto no haya llegado y permite encadenar varias pulsaciones
+    const i = KEYS.indexOf(glide ? glideTarget : nearest(state.want, KEYS)), last = KEYS.length - 1;
+    if (e.code === 'ArrowLeft') glideTo(KEYS[Math.min(last, i + 5)]);
+    if (e.code === 'ArrowRight') glideTo(KEYS[Math.max(0, i - 5)]);
   });
 
   return {
