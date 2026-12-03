@@ -13,7 +13,7 @@ import DRON from '../data/orbital_dron.json';
 const ARC = [0, 207];
 const FALTAN = new Set([138, 141, 144, 147]);
 const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && a >= ARC[0] && a <= ARC[1] && !FALTAN.has(a)).sort((a, b) => a - b);
-const VERSION = '20261203h'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
+const VERSION = '20261203i'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital_render/DRON_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 // proyección pinhole (fx ≠ fy): campo vertical por fy y aspecto de proyección corregido por fy/fx
 const ASPECT = DRON.width / DRON.height;
