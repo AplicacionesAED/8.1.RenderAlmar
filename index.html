@@ -220,6 +220,16 @@
     body.sec-disponibilidad #list{left:16px}
   }
   #load{position:fixed;inset:0;display:grid;place-items:center;background:var(--paper);font-size:14px;letter-spacing:.1em;transition:opacity .6s}
+  /* Lista de apartamentos al lado derecho, plegable con #list-toggle; el detalle del apartamento va a su izquierda */
+  body.sec-disponibilidad #list,body.sb-closed.sec-disponibilidad #list{left:auto;right:16px;top:142px;max-height:calc(100vh - 222px);
+    transition:transform .35s ease,opacity .35s ease}
+  body.list-closed #list{transform:translateX(calc(100% + 40px));opacity:0;pointer-events:none}
+  body.sec-disponibilidad:not(.list-closed) #panel{right:206px;top:142px}
+  #list-toggle{display:none;position:fixed;right:16px;z-index:16;font:inherit;font-family:var(--ui);font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;cursor:pointer;color:var(--sand);padding:7px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(23,39,42,.66);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);top:100px}
+  body.sec-disponibilidad.units #list-toggle{display:block}
+  @media (max-width:640px){#list-toggle{display:none!important}}
 </style>
 </head>
 <body>
@@ -252,6 +262,7 @@
 </div>
 <div id="orbinfo" class="glass"></div>
 <div id="orbithint">Arrastra para girar alrededor de las torres · WASD o clic derecho para desplazarte</div>
+<button type="button" id="list-toggle" aria-controls="list" aria-expanded="true">Apartamentos ›</button>
 <div id="list" class="glass" aria-label="Apartamentos"></div>
 <div id="panel" class="glass" hidden></div>
 <div id="legend" class="glass"></div>

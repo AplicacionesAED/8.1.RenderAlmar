@@ -33,6 +33,14 @@ export function createShowcase({ setMode }) {
   nav.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => go(b.dataset.s); });
   nav.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { tipo = b.dataset.t; go('unidades'); }; });
 
+  // Lista de apartamentos (lado derecho): se esconde y se vuelve a mostrar con su botón
+  const listBtn = document.getElementById('list-toggle');
+  listBtn.onclick = () => {
+    const closed = document.body.classList.toggle('list-closed');
+    listBtn.textContent = closed ? '‹ Apartamentos' : 'Apartamentos ›';
+    listBtn.setAttribute('aria-expanded', String(!closed));
+  };
+
   // Abrir y cerrar la barra (en pantallas angostas empieza cerrada)
   const setOpen = (open) => document.body.classList.toggle('sb-closed', !open);
   document.getElementById('sb-close').onclick = () => setOpen(false);
