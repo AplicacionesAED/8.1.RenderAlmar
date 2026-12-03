@@ -8,10 +8,12 @@ import DRON from '../data/orbital_dron.json';
 // Los renders se hicieron desde las cámaras del dron (CAMARAS_DRON_DJI_0682_TM_CADA_3_GRADOS.csv): una foto cada 3°
 // (ángulo visto desde el pivote "Todas": 0° al sur, crece hacia el este). La cámara de cada una sale de COLMAP
 // (fotogramas sin distorsión de lente, modelo pinhole) ubicada en la escena con el GPS del vuelo y el DSM de la
-// ortofoto: data/orbital_dron.json. Entrega parcial (3-dic-2026): solo 0°-57°; el giro se detiene en los extremos.
-const ARC = [0, 57];
-const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && a >= ARC[0] && a <= ARC[1]).sort((a, b) => a - b);
-const VERSION = '20261203'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
+// ortofoto: data/orbital_dron.json. Entrega parcial (3-dic-2026): 0°-207° sin 138° (y sin 141°-147°, donde no hay
+// video); el giro se detiene en los extremos.
+const ARC = [0, 207];
+const FALTAN = new Set([138, 141, 144, 147]);
+const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && a >= ARC[0] && a <= ARC[1] && !FALTAN.has(a)).sort((a, b) => a - b);
+const VERSION = '20261203b'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital_render/DRON_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 // proyección pinhole (fx ≠ fy): campo vertical por fy y aspecto de proyección corregido por fy/fx
 const ASPECT = DRON.width / DRON.height;
