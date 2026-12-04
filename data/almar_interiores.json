@@ -1,12 +1,19 @@
 {
   "nota": "Panoramas 360 equirectangulares de Almar, version 2 (1600x800, vienen de WhatsApp: baja resolucion y la costura izquierda-derecha no cuadra; reemplazar por los originales de 4096x2048). Por ahora TODOS los apartamentos usan el mismo conjunto (porDefecto); para dar uno distinto a un tipo o a una unidad se agrega en porTipo ('E') o porUnidad ('1-205', torre-numero) la misma lista de ambientes.",
+  "notaSaltos": "Recorrido: cada ambiente lleva 'saltos', puntos en el piso para caminar a otro ambiente. a = posicion del destino en la lista; u, v = punto en la foto (fraccion del ancho y del alto, 0-1); mira = u del destino hacia donde se queda mirando al llegar. Sala (1), (3) y (4) son casi el mismo punto (junto a la mesa de centro); (2) es desde la cocina.",
   "porDefecto": [
-    { "nombre": "Sala · comedor · cocina (1)", "foto": "/interiores/almar/sala-v2-1.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-1.jpg" },
-    { "nombre": "Sala · comedor · cocina (2)", "foto": "/interiores/almar/sala-v2-2.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-2.jpg" },
-    { "nombre": "Sala · comedor · cocina (3)", "foto": "/interiores/almar/sala-v2-3.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-3.jpg" },
-    { "nombre": "Sala · comedor · cocina (4)", "foto": "/interiores/almar/sala-v2-4.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-4.jpg" },
-    { "nombre": "Habitación (1)", "foto": "/interiores/almar/habitacion-1-1.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-1.jpg" },
-    { "nombre": "Habitación (2)", "foto": "/interiores/almar/habitacion-1-2.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-2.jpg" }
+    { "nombre": "Sala · comedor · cocina (1)", "foto": "/interiores/almar/sala-v2-1.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-1.jpg",
+      "saltos": [{ "a": 1, "u": 0.64, "v": 0.70, "mira": 0.02, "txt": "Cocina" }] },
+    { "nombre": "Sala · comedor · cocina (2)", "foto": "/interiores/almar/sala-v2-2.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-2.jpg",
+      "saltos": [{ "a": 0, "u": 0.40, "v": 0.74, "mira": 0.16, "txt": "Sala" }, { "a": 4, "u": 0.91, "v": 0.68, "mira": 0.5, "txt": "Habitación" }] },
+    { "nombre": "Sala · comedor · cocina (3)", "foto": "/interiores/almar/sala-v2-3.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-3.jpg",
+      "saltos": [{ "a": 1, "u": 0.27, "v": 0.73, "mira": 0.02, "txt": "Cocina" }] },
+    { "nombre": "Sala · comedor · cocina (4)", "foto": "/interiores/almar/sala-v2-4.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-4.jpg",
+      "saltos": [{ "a": 1, "u": 0.52, "v": 0.72, "mira": 0.02, "txt": "Cocina" }] },
+    { "nombre": "Habitación (1)", "foto": "/interiores/almar/habitacion-1-1.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-1.jpg",
+      "saltos": [{ "a": 1, "u": 0.25, "v": 0.80, "mira": 0.42, "txt": "Cocina" }, { "a": 5, "u": 0.42, "v": 0.75, "mira": 0.5, "txt": "Cama" }] },
+    { "nombre": "Habitación (2)", "foto": "/interiores/almar/habitacion-1-2.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-2.jpg",
+      "saltos": [{ "a": 4, "u": 0.58, "v": 0.60, "mira": 0.24, "txt": "Puerta" }] }
   ],
   "porTipo": {},
   "porUnidad": {}

@@ -84,6 +84,12 @@
   .pano-thumbs button.on{border-color:var(--accent);opacity:1}
   .pano-thumbs img{display:block;width:96px;height:48px;object-fit:cover}
   .pano-hint{position:absolute;right:16px;top:16px;padding:8px 14px;font-size:12px}
+  .pano-spots{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+  .pano-spot{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-weight:600;font-size:13px;line-height:1;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .pano-spot i{width:54px;height:54px;border-radius:50%;border:3px solid rgba(255,255,255,.95);background:rgba(255,255,255,.22);box-shadow:0 2px 10px rgba(0,0,0,.35);transform:perspective(200px) rotateX(55deg);transition:background .2s,transform .2s;animation:spot-pulse 2s ease-in-out infinite}
+  .pano-spot:hover i,.pano-spot:focus-visible i{background:rgba(255,255,255,.55);transform:perspective(200px) rotateX(55deg) scale(1.15)}
+  .pano-spot span{padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.45)}
+  @keyframes spot-pulse{50%{box-shadow:0 0 0 8px rgba(255,255,255,.18),0 2px 10px rgba(0,0,0,.35)}}
   @media (max-width:640px){#list{display:none!important} #panel{left:16px;right:16px;width:auto;top:auto;bottom:70px} .pano-hint{display:none}}
   /* --- Presentación: barra lateral flotante y secciones (src/showcase.js) --- */
   :root{--sand:#f4efe6;--deep:#17272a;--sea:#2e6b6e;--sea-2:#3d8285;--sb-w:268px;--sb-gap:18px;
