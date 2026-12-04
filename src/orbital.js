@@ -8,12 +8,11 @@ import DRON from '../data/orbital_dron.json';
 // Los renders se hicieron desde las cámaras del dron (CAMARAS_DRON_DJI_0682_TM_CADA_3_GRADOS.csv): una foto cada 3°
 // (ángulo visto desde el pivote "Todas": 0° al sur, crece hacia el este). La cámara de cada una sale de COLMAP
 // (fotogramas sin distorsión de lente, modelo pinhole) ubicada en la escena con el GPS del vuelo y el DSM de la
-// ortofoto: data/orbital_dron.json. Entrega parcial (3-dic-2026): 0°-207° sin 138° (y sin 141°-147°, donde no hay
-// video); el giro se detiene en los extremos.
-const ARC = [0, 207];
-const FALTAN = new Set([138, 141, 144, 147]);
-const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && a >= ARC[0] && a <= ARC[1] && !FALTAN.has(a)).sort((a, b) => a - b);
-const VERSION = '20261203i'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
+// ortofoto: data/orbital_dron.json. Entrega completa (4-dic-2026): 117 vistas, vuelta completa (sin 141°-147°, donde
+// no hay video: de 138° se pasa a 150°).
+const FALTAN = new Set([141, 144, 147]);
+const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && !FALTAN.has(a)).sort((a, b) => a - b);
+const VERSION = '20261204'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital_render/DRON_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 // proyección pinhole (fx ≠ fy): campo vertical por fy y aspecto de proyección corregido por fy/fx
 const ASPECT = DRON.width / DRON.height;
@@ -96,32 +95,33 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     clearInterval(glide);
     glideTarget = target;
     let i = KEYS.indexOf(nearest(state.want));
-    const j = KEYS.indexOf(target);
+    const j = KEYS.indexOf(target), n = KEYS.length;
     glide = setInterval(() => {
-      if (i === j) { clearInterval(glide); glide = null; showFrame(target); return; }
-      i += Math.sign(j - i);
+      const d = ((j - i + n + n / 2) % n) - n / 2; // camino más corto alrededor de la vuelta
+      if (Math.abs(d) < 1) { clearInterval(glide); glide = null; showFrame(target); return; }
+      i = (i + Math.sign(d) + n) % n;
       showFrame(KEYS[i]);
     }, 30);
   }
 
-  // arrastrar en horizontal gira dentro del arco; cada 4 px un ángulo de 1° (una foto nueva cada 4 px)
+  // arrastrar en horizontal gira (vuelta completa); cada 4 px un ángulo de 1°
   let dragX = null, acc = 0;
   canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
   addEventListener('pointermove', (e) => {
     if (!state.active || dragX === null) return;
     acc -= (e.clientX - dragX) * 0.25; // arrastrar a la derecha: la cámara se mueve a la izquierda (ángulo menor)
     dragX = e.clientX;
-    acc = Math.min(ARC[1], Math.max(ARC[0], acc));
+    acc = ((acc % 360) + 360) % 360;
     if (nearest(acc) !== state.angle) showFrame(acc);
   });
   addEventListener('pointerup', () => { if (dragX !== null) glideTo(nearest(state.want, KEYS)); dragX = null; });
   addEventListener('keydown', (e) => {
     if (!state.active) return;
-    // la foto siguiente (3°) a partir del ángulo pedido (o del destino, si ya se está deslizando), hasta el extremo del
-    // arco: funciona aunque la foto no haya llegado y permite encadenar varias pulsaciones
-    const i = KEYS.indexOf(glide ? glideTarget : nearest(state.want, KEYS)), last = KEYS.length - 1;
-    if (e.code === 'ArrowLeft') glideTo(KEYS[Math.min(last, i + 1)]);
-    if (e.code === 'ArrowRight') glideTo(KEYS[Math.max(0, i - 1)]);
+    // la foto siguiente (3°) a partir del ángulo pedido (o del destino, si ya se está deslizando): funciona aunque la
+    // foto no haya llegado y permite encadenar varias pulsaciones
+    const i = KEYS.indexOf(glide ? glideTarget : nearest(state.want, KEYS)), n = KEYS.length;
+    if (e.code === 'ArrowLeft') glideTo(KEYS[(i + 1) % n]);
+    if (e.code === 'ArrowRight') glideTo(KEYS[(i - 1 + n) % n]);
   });
 
   return {
