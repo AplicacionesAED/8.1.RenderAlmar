@@ -104,9 +104,15 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     }, 30);
   }
 
+  // aviso de giro (#spin-hint): se muestra al entrar y se oculta al primer giro o a los 6 s
+  let hintTimer = null;
+  const hideHint = () => { clearTimeout(hintTimer); document.body.classList.remove('spin-hint'); };
+  const showHint = () => { document.body.classList.add('spin-hint'); clearTimeout(hintTimer); hintTimer = setTimeout(hideHint, 6000); };
+  addEventListener('almar:disponibilidad', () => { if (state.active) showHint(); }); // al abrir la sección (showcase.js)
+
   // arrastrar en horizontal gira (vuelta completa); cada 4 px un ángulo de 1°
   let dragX = null, acc = 0;
-  canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
+  canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { hideHint(); clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
   addEventListener('pointermove', (e) => {
     if (!state.active || dragX === null) return;
     acc -= (e.clientX - dragX) * 0.25; // arrastrar a la derecha: la cámara se mueve a la izquierda (ángulo menor)
@@ -119,6 +125,7 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     if (!state.active) return;
     // la foto siguiente (3°) a partir del ángulo pedido (o del destino, si ya se está deslizando): funciona aunque la
     // foto no haya llegado y permite encadenar varias pulsaciones
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') hideHint();
     const i = KEYS.indexOf(glide ? glideTarget : nearest(state.want, KEYS)), n = KEYS.length;
     if (e.code === 'ArrowLeft') glideTo(KEYS[(i + 1) % n]);
     if (e.code === 'ArrowRight') glideTo(KEYS[(i - 1 + n) % n]);
@@ -135,8 +142,10 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
       layout();
       preload();
       showFrame(state.angle);
+      showHint();
     },
     leave() {
+      hideHint();
       state.active = false;
       document.body.classList.remove('real');
       canvas.style.cssText = '';

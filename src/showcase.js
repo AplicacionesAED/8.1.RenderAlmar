@@ -178,6 +178,7 @@ export function createShowcase({ setMode }) {
     if (id === 'unidades') renderUnidades();
     // escena: el modelo 3D solo en Disponibilidad si se eligió; en lo demás, la órbita realista de fondo
     setMode(id === 'disponibilidad' && dispoMode === 'units' ? 'units' : 'real');
+    if (id === 'disponibilidad') dispatchEvent(new Event('almar:disponibilidad')); // aviso de giro de la órbita
     dispoTabs.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === dispoMode));
     if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
     if (matchMedia('(max-width: 760px)').matches) setOpen(false);
