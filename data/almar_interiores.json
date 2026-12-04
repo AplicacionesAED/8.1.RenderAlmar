@@ -4,7 +4,9 @@
     { "nombre": "Sala · comedor · cocina (1)", "foto": "/interiores/almar/sala-v2-1.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-1.jpg" },
     { "nombre": "Sala · comedor · cocina (2)", "foto": "/interiores/almar/sala-v2-2.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-2.jpg" },
     { "nombre": "Sala · comedor · cocina (3)", "foto": "/interiores/almar/sala-v2-3.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-3.jpg" },
-    { "nombre": "Sala · comedor · cocina (4)", "foto": "/interiores/almar/sala-v2-4.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-4.jpg" }
+    { "nombre": "Sala · comedor · cocina (4)", "foto": "/interiores/almar/sala-v2-4.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-4.jpg" },
+    { "nombre": "Habitación (1)", "foto": "/interiores/almar/habitacion-1-1.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-1.jpg" },
+    { "nombre": "Habitación (2)", "foto": "/interiores/almar/habitacion-1-2.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-2.jpg" }
   ],
   "porTipo": {},
   "porUnidad": {}
