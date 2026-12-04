@@ -120,28 +120,34 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     if (nearest(acc) !== state.angle) showFrame(acc);
   });
   addEventListener('pointerup', () => { if (dragX !== null) glideTo(nearest(state.want, KEYS)); dragX = null; });
-  // Flechas: cada pulsación pasa a la foto siguiente (3°); mantenida, gira a ritmo fijo (una foto cada 110 ms, ~27°/s)
-  // y se detiene al soltar. Se ignora la repetición automática del teclado, que iba a ~30 pasos/s y seguía tras soltar.
-  let keyDir = 0, keyTimer = null;
-  const step = (d) => {
-    const n = KEYS.length, i = KEYS.indexOf(nearest(state.want, KEYS));
-    showFrame(KEYS[(i + d + n) % n]);
-  };
-  const stopKeys = () => { clearInterval(keyTimer); keyTimer = null; keyDir = 0; };
+  // Flechas: giro continuo como el arrastre (60°/s, cuadro a cuadro con requestAnimationFrame) mientras la tecla esté
+  // presionada; una pulsación corta recorre al menos 9° (tres fotos) de forma fluida. Al soltar se detiene en la foto
+  // más cercana. Se ignora la repetición automática del teclado.
+  const KEY_SPEED = 60, KEY_MIN = 9;
+  let keyDir = 0, keyHeld = false, keyAcc = 0, keyStart = 0, keyLast = 0, keyRaf = 0;
+  function keyLoop(t) {
+    const dt = Math.min(0.05, (t - keyLast) / 1000); keyLast = t;
+    keyAcc += keyDir * KEY_SPEED * dt;
+    const moved = Math.abs(keyAcc - keyStart);
+    if (nearest(((keyAcc % 360) + 360) % 360) !== state.angle) showFrame(((keyAcc % 360) + 360) % 360);
+    if (keyHeld || moved < KEY_MIN) { keyRaf = requestAnimationFrame(keyLoop); return; }
+    keyRaf = 0; keyDir = 0; showFrame(nearest(((keyAcc % 360) + 360) % 360, KEYS));
+  }
   addEventListener('keydown', (e) => {
     if (!state.active || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
     e.preventDefault();
     if (e.repeat) return;
     hideHint(); clearInterval(glide); glide = null;
-    keyDir = e.code === 'ArrowLeft' ? 1 : -1;
-    step(keyDir);
-    clearInterval(keyTimer);
-    keyTimer = setInterval(() => step(keyDir), 110);
+    const dir = e.code === 'ArrowLeft' ? 1 : -1;
+    keyHeld = true;
+    if (!keyRaf || dir !== keyDir) { keyAcc = state.angle; keyStart = keyAcc; }
+    keyDir = dir;
+    if (!keyRaf) { keyLast = performance.now(); keyRaf = requestAnimationFrame(keyLoop); }
   });
   addEventListener('keyup', (e) => {
-    if ((e.code === 'ArrowLeft' && keyDir === 1) || (e.code === 'ArrowRight' && keyDir === -1)) stopKeys();
+    if ((e.code === 'ArrowLeft' && keyDir === 1) || (e.code === 'ArrowRight' && keyDir === -1)) keyHeld = false;
   });
-  addEventListener('blur', stopKeys);
+  addEventListener('blur', () => { keyHeld = false; });
 
   return {
     get active() { return state.active; },
