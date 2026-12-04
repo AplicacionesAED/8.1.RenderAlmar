@@ -241,6 +241,14 @@
   #spin-hint kbd{font:inherit;font-size:12px;padding:2px 7px;border:1px solid rgba(255,255,255,.35);border-radius:6px}
   @keyframes spin-hand{0%,100%{transform:translateX(-22px) rotate(-8deg)}50%{transform:translateX(22px) rotate(8deg)}}
   @media (prefers-reduced-motion:reduce){#spin-hint svg{animation:none}}
+  /* Puntos de interés de la órbita realista: tarjeta con flecha anclada a un punto del terreno (orbital.js los ubica) */
+  .poi{position:fixed;left:0;top:0;z-index:13;pointer-events:none;display:none;flex-direction:column;align-items:center;font-family:var(--ui)}
+  body.real.sec-disponibilidad .poi.on{display:flex}
+  .poi span{padding:6px 14px;border-radius:999px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--sand);
+    background:rgba(23,39,42,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);
+    box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap}
+  .poi i{width:2px;height:34px;background:linear-gradient(rgba(242,236,222,.9),rgba(242,236,222,.5))}
+  .poi i::after{content:"";display:block;width:0;height:0;margin:30px 0 0 -5px;border:6px solid transparent;border-top:8px solid rgba(242,236,222,.9)}
 </style>
 </head>
 <body>
@@ -272,6 +280,7 @@
   <button id="cam-reset" type="button">Restablecer</button>
 </div>
 <div id="orbinfo" class="glass"></div>
+<div id="poi-club" class="poi" aria-hidden="true"><span>Club</span><i></i></div>
 <div id="spin-hint" aria-hidden="true">
   <div class="row"><span>‹</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

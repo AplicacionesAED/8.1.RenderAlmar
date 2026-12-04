@@ -19,6 +19,9 @@ const ASPECT = DRON.width / DRON.height;
 const FOV = THREE.MathUtils.radToDeg(2 * Math.atan(DRON.height / 2 / DRON.fy));
 const PROJ_ASPECT = (DRON.width * DRON.fy) / (DRON.height * DRON.fx);
 const params = new URLSearchParams(location.search);
+// Puntos de interés: tarjeta con flecha anclada a un punto del terreno (coordenadas de la escena), que sigue a cada foto.
+// Club: ubicado sobre la vista de 357° (punto señalado por el usuario) con la nube de puntos del video, ~520 m al norte.
+const POIS = [{ el: 'poi-club', p: [-136.87, 2.3, -434.04] }];
 
 export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeave }) {
   const img = document.getElementById('orbimg');
@@ -182,6 +185,21 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
       renderer.render(scene, camera);
       renderer.autoClear = true;
       camera.layers.enable(0);
+      placePois();
     },
   };
+
+  // ubica cada punto de interés en pantalla con la cámara de la foto; se oculta si queda detrás o fuera de la vista
+  function placePois() {
+    const box = canvas.getBoundingClientRect();
+    for (const poi of pois) {
+      v.fromArray(poi.p).project(camera);
+      const x = box.left + (v.x + 1) / 2 * box.width, y = box.top + (1 - v.y) / 2 * box.height;
+      const on = v.z < 1 && x > 40 && x < innerWidth - 40 && y > 60 && y < innerHeight - 20;
+      poi.node.classList.toggle('on', on);
+      if (on) poi.node.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    }
+  }
 }
+const v = new THREE.Vector3();
+const pois = POIS.map((p) => ({ ...p, node: document.getElementById(p.el) })).filter((p) => p.node);
