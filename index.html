@@ -244,7 +244,27 @@
   /* Puntos de interés de la órbita realista: tarjeta con flecha anclada a un punto del terreno (orbital.js los ubica) */
   .poi{position:fixed;left:0;top:0;z-index:13;pointer-events:none;display:none;flex-direction:column;align-items:center;font-family:var(--ui)}
   body.real.sec-disponibilidad .poi.on{display:flex}
-  .poi span{padding:6px 14px;border-radius:999px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--sand);
+  .poi button,.poi .poi-card{pointer-events:auto}
+  .poi button{font:inherit;cursor:pointer}
+  .poi-dlg{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;box-sizing:border-box;border:0;border-radius:18px;
+    padding:26px 28px 24px;font-family:var(--ui);font-size:13.5px;line-height:1.55;color:var(--sand);background:rgba(23,39,42,.94);
+    box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  .poi-dlg::backdrop{background:rgba(10,20,22,.55)}
+  .poi-dlg h3{font:400 26px var(--serif);margin:2px 0 14px}
+  .poi-dlg h4{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin:18px 0 8px}
+  .poi-dlg p{margin:0 0 10px;opacity:.9}
+  .poi-eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.6!important;margin:0!important}
+  .poi-amen{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+  .poi-amen dt{font-weight:600} .poi-amen dd{margin:0;opacity:.8}
+  .poi-more{font-size:12px;opacity:.7!important;margin-top:14px!important}
+  .poi-dlg .cta{display:inline-block;width:auto;margin-top:10px;text-decoration:none}
+  .poi-x{position:absolute;right:14px;top:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.2);
+    background:rgba(255,255,255,.08);color:var(--sand);font-size:20px;line-height:1;cursor:pointer}
+  .poi-gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}
+  .poi-gal:empty{display:none}
+  .poi-gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;cursor:zoom-in}
+  .poi-gal img:first-child{grid-column:1/-1;aspect-ratio:16/9}
+  .poi button{padding:6px 14px;border-radius:999px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--sand);
     background:rgba(23,39,42,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);
     box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap}
   .poi i{width:2px;height:34px;background:linear-gradient(rgba(242,236,222,.9),rgba(242,236,222,.5))}
@@ -280,7 +300,28 @@
   <button id="cam-reset" type="button">Restablecer</button>
 </div>
 <div id="orbinfo" class="glass"></div>
-<div id="poi-club" class="poi" aria-hidden="true"><span>Club</span><i></i></div>
+<div id="poi-club" class="poi">
+  <button type="button" data-dlg="club-dlg" aria-haspopup="dialog">Matimbá Club</button><i></i>
+</div>
+<dialog id="club-dlg" class="poi-dlg" aria-labelledby="club-dlg-t">
+  <button type="button" class="poi-x" aria-label="Cerrar">×</button>
+  <p class="poi-eyebrow">A pocos minutos de Almar · Barú – Cholón, Cartagena</p>
+  <h3 id="club-dlg-t">Matimbá Club &amp; Suites</h3>
+  <div class="poi-gal" id="club-gal"></div>
+  <p>Club privado por invitación frente al mar, dentro de un parque natural en Barú – Cholón, pensado como un oasis para
+    sus socios, familiares y amigos, con énfasis en la arquitectura, el interiorismo y la calidad del servicio.</p>
+  <h4>Amenidades y servicios</h4>
+  <dl class="poi-amen">
+    <dt>Hotel &amp; Suites</dt><dd>Como socio, se es dueño de un hotel de lujo.</dd>
+    <dt>Wellness &amp; Spa</dt><dd>Menú de masajes y experiencia personalizada.</dd>
+    <dt>Gastronomía</dt><dd>Restaurante frente al mar.</dd>
+    <dt>Club Náutico</dt><dd>Para los amantes de los deportes náuticos.</dd>
+    <dt>Beach Club</dt><dd>Experiencia frente al mar.</dd>
+    <dt>Kids Club</dt><dd>Espacios para la diversión y la seguridad de los niños.</dd>
+  </dl>
+  <p class="poi-more">También: Beach Lounge · Tenis Club · Sport Bar · Fitness Center · Business Center · Eventos · Experiencias</p>
+  <a class="cta solid" href="https://www.matimbaclub.com/el-club" target="_blank" rel="noopener">Ver el sitio del club ↗</a>
+</dialog>
 <div id="spin-hint" aria-hidden="true">
   <div class="row"><span>‹</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

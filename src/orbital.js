@@ -203,3 +203,11 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
 }
 const v = new THREE.Vector3();
 const pois = POIS.map((p) => ({ ...p, node: document.getElementById(p.el) })).filter((p) => p.node);
+// clic en la etiqueta: abre su ficha (diálogo); se cierra con ×, Esc o clic fuera
+for (const { node } of pois) {
+  const btn = node.querySelector('button[data-dlg]'), dlg = btn && document.getElementById(btn.dataset.dlg);
+  if (!dlg) continue;
+  btn.addEventListener('click', () => dlg.showModal());
+  dlg.querySelector('.poi-x')?.addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+}
