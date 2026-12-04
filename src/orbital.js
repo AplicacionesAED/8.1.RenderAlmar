@@ -88,12 +88,11 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     }
   }
 
-  // Al soltar o con las flechas la vista pasa foto a foto hasta la de destino.
+  // Al soltar el arrastre la vista pasa foto a foto hasta la de destino.
   const KEYS = FRAMES;
-  let glide = null, glideTarget = 0;
+  let glide = null;
   function glideTo(target) {
     clearInterval(glide);
-    glideTarget = target;
     let i = KEYS.indexOf(nearest(state.want));
     const j = KEYS.indexOf(target), n = KEYS.length;
     glide = setInterval(() => {
@@ -121,15 +120,28 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     if (nearest(acc) !== state.angle) showFrame(acc);
   });
   addEventListener('pointerup', () => { if (dragX !== null) glideTo(nearest(state.want, KEYS)); dragX = null; });
+  // Flechas: cada pulsación pasa a la foto siguiente (3°); mantenida, gira a ritmo fijo (una foto cada 110 ms, ~27°/s)
+  // y se detiene al soltar. Se ignora la repetición automática del teclado, que iba a ~30 pasos/s y seguía tras soltar.
+  let keyDir = 0, keyTimer = null;
+  const step = (d) => {
+    const n = KEYS.length, i = KEYS.indexOf(nearest(state.want, KEYS));
+    showFrame(KEYS[(i + d + n) % n]);
+  };
+  const stopKeys = () => { clearInterval(keyTimer); keyTimer = null; keyDir = 0; };
   addEventListener('keydown', (e) => {
-    if (!state.active) return;
-    // la foto siguiente (3°) a partir del ángulo pedido (o del destino, si ya se está deslizando): funciona aunque la
-    // foto no haya llegado y permite encadenar varias pulsaciones
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') hideHint();
-    const i = KEYS.indexOf(glide ? glideTarget : nearest(state.want, KEYS)), n = KEYS.length;
-    if (e.code === 'ArrowLeft') glideTo(KEYS[(i + 1) % n]);
-    if (e.code === 'ArrowRight') glideTo(KEYS[(i - 1 + n) % n]);
+    if (!state.active || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    hideHint(); clearInterval(glide); glide = null;
+    keyDir = e.code === 'ArrowLeft' ? 1 : -1;
+    step(keyDir);
+    clearInterval(keyTimer);
+    keyTimer = setInterval(() => step(keyDir), 110);
   });
+  addEventListener('keyup', (e) => {
+    if ((e.code === 'ArrowLeft' && keyDir === 1) || (e.code === 'ArrowRight' && keyDir === -1)) stopKeys();
+  });
+  addEventListener('blur', stopKeys);
 
   return {
     get active() { return state.active; },
