@@ -12,7 +12,7 @@ import DRON from '../data/orbital_dron.json';
 // no hay video: de 138° se pasa a 150°).
 const FALTAN = new Set([141, 144, 147]);
 const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && !FALTAN.has(a)).sort((a, b) => a - b);
-const VERSION = '20261204'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
+const VERSION = '20261204b'; // cambia con cada entrega de fotos: evita que el navegador muestre fotos viejas en caché
 const url = (a) => `/orbital_render/DRON_${String(a).padStart(3, '0')}.jpg?v=${VERSION}`;
 // proyección pinhole (fx ≠ fy): campo vertical por fy y aspecto de proyección corregido por fy/fx
 const ASPECT = DRON.width / DRON.height;
