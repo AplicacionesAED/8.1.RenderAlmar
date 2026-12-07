@@ -11,10 +11,26 @@
     { "nombre": "Sala · comedor · cocina (4)", "foto": "/interiores/almar/sala-v2-4.jpg", "mini": "/interiores/almar/miniaturas/sala-v2-4.jpg",
       "saltos": [{ "a": 1, "u": 0.52, "v": 0.72, "mira": 0.02, "txt": "Cocina" }] },
     { "nombre": "Habitación (1)", "foto": "/interiores/almar/habitacion-1-1.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-1.jpg",
-      "saltos": [{ "a": 1, "u": 0.25, "v": 0.80, "mira": 0.42, "txt": "Cocina" }, { "a": 5, "u": 0.42, "v": 0.75, "mira": 0.5, "txt": "Cama" }] },
+      "saltos": [{ "a": 1, "u": 0.25, "v": 0.80, "mira": 0.42, "txt": "Cocina" }, { "a": 5, "u": 0.42, "v": 0.75, "mira": 0.5, "txt": "Cama" }, { "a": 6, "u": 0.93, "v": 0.78, "mira": 0.49, "txt": "Baño" }] },
     { "nombre": "Habitación (2)", "foto": "/interiores/almar/habitacion-1-2.jpg", "mini": "/interiores/almar/miniaturas/habitacion-1-2.jpg",
-      "saltos": [{ "a": 4, "u": 0.58, "v": 0.60, "mira": 0.24, "txt": "Puerta" }] }
+      "saltos": [{ "a": 4, "u": 0.58, "v": 0.60, "mira": 0.24, "txt": "Puerta" }] },
+    { "nombre": "Baño (1)", "foto": "/interiores/almar/bano-1-1.jpg", "mini": "/interiores/almar/miniaturas/bano-1-1.jpg",
+      "saltos": [{ "a": 7, "u": 0.47, "v": 0.74, "mira": 0.30, "txt": "Lavamanos" }, { "a": 4, "u": 0.745, "v": 0.76, "mira": 0.44, "txt": "Habitación" }] },
+    { "nombre": "Baño (2)", "foto": "/interiores/almar/bano-1-2.jpg", "mini": "/interiores/almar/miniaturas/bano-1-2.jpg",
+      "saltos": [{ "a": 6, "u": 0.86, "v": 0.86, "mira": 0.49, "txt": "Entrada" }, { "a": 4, "u": 0.683, "v": 0.76, "mira": 0.44, "txt": "Habitación" }] }
   ],
   "porTipo": {},
-  "porUnidad": {}
+  "porUnidad": {},
+  "notaFotos": "Galeria de fotos fijas (renders planos, no 360): la misma lista para todos los apartamentos.",
+  "fotos": [
+    { "nombre": "Sala", "foto": "/interiores/almar/fotos/sala-1.jpg", "mini": "/interiores/almar/fotos/miniaturas/sala-1.jpg" },
+    { "nombre": "Cocina (1)", "foto": "/interiores/almar/fotos/cocina-1.jpg", "mini": "/interiores/almar/fotos/miniaturas/cocina-1.jpg" },
+    { "nombre": "Cocina (2)", "foto": "/interiores/almar/fotos/cocina-2.jpg", "mini": "/interiores/almar/fotos/miniaturas/cocina-2.jpg" },
+    { "nombre": "Cocina (3)", "foto": "/interiores/almar/fotos/cocina-3.jpg", "mini": "/interiores/almar/fotos/miniaturas/cocina-3.jpg" },
+    { "nombre": "Terraza (1)", "foto": "/interiores/almar/fotos/terraza-1.jpg", "mini": "/interiores/almar/fotos/miniaturas/terraza-1.jpg" },
+    { "nombre": "Terraza (2)", "foto": "/interiores/almar/fotos/terraza-2.jpg", "mini": "/interiores/almar/fotos/miniaturas/terraza-2.jpg" },
+    { "nombre": "Habitación (1)", "foto": "/interiores/almar/fotos/habitacion-1.jpg", "mini": "/interiores/almar/fotos/miniaturas/habitacion-1.jpg" },
+    { "nombre": "Habitación (2)", "foto": "/interiores/almar/fotos/habitacion-2.jpg", "mini": "/interiores/almar/fotos/miniaturas/habitacion-2.jpg" },
+    { "nombre": "Lobby", "foto": "/interiores/almar/fotos/lobby-1.jpg", "mini": "/interiores/almar/fotos/miniaturas/lobby-1.jpg" }
+  ]
 }
