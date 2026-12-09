@@ -22,6 +22,9 @@ const params = new URLSearchParams(location.search);
 // Puntos de interés: tarjeta con flecha anclada a un punto del terreno (coordenadas de la escena), que sigue a cada foto.
 // Club: ubicado sobre la vista de 357° (punto señalado por el usuario) con la nube de puntos del video, ~520 m al norte.
 const POIS = [{ el: 'poi-club', p: [-136.87, 2.3, -434.04] }];
+// En Inicio la vista queda fija en esta toma, sin giro (pedido del usuario, 9-dic-2026)
+const INICIO = 267;
+const fixed = () => document.body.classList.contains('sec-inicio');
 
 export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeave }) {
   const img = document.getElementById('orbimg');
@@ -114,7 +117,7 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
 
   // arrastrar en horizontal gira (vuelta completa); cada 4 px un ángulo de 1°
   let dragX = null, acc = 0;
-  canvas.addEventListener('pointerdown', (e) => { if (state.active && e.button === 0) { hideHint(); clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
+  canvas.addEventListener('pointerdown', (e) => { if (state.active && !fixed() && e.button === 0) { hideHint(); clearInterval(glide); dragX = e.clientX; acc = state.angle; } });
   addEventListener('pointermove', (e) => {
     if (!state.active || dragX === null) return;
     acc -= (e.clientX - dragX) * 0.25; // arrastrar a la derecha: la cámara se mueve a la izquierda (ángulo menor)
@@ -137,7 +140,7 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     keyRaf = 0; keyDir = 0; showFrame(nearest(((keyAcc % 360) + 360) % 360, KEYS));
   }
   addEventListener('keydown', (e) => {
-    if (!state.active || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
+    if (!state.active || fixed() || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
     e.preventDefault();
     if (e.repeat) return;
     hideHint(); clearInterval(glide); glide = null;
@@ -151,6 +154,8 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
     if ((e.code === 'ArrowLeft' && keyDir === 1) || (e.code === 'ArrowRight' && keyDir === -1)) keyHeld = false;
   });
   addEventListener('blur', () => { keyHeld = false; });
+  // al volver a Inicio con la órbita ya abierta, regresa a su toma fija
+  addEventListener('almar:seccion', () => { if (state.active && fixed()) { clearInterval(glide); glide = null; showFrame(INICIO); } });
 
   return {
     get active() { return state.active; },
@@ -161,8 +166,9 @@ export function createOrbital({ renderer, scene, camera, canvas, onEnter, onLeav
       onEnter?.();
       document.body.classList.add('real');
       layout();
+      if (fixed()) state.want = INICIO; // la descarga empieza por la toma de Inicio
       preload();
-      showFrame(state.angle);
+      showFrame(fixed() ? INICIO : state.angle);
       showHint();
     },
     leave() {
