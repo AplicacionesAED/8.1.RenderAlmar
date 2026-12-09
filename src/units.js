@@ -6,6 +6,7 @@ import interiores from '../data/almar_interiores.json';
 import l16 from '../data/l16_units_geom.json';
 import { openPano } from './pano.js';
 import { openGallery } from './gallery.js';
+import { openInterior3d } from './interior3d.js';
 
 // Selector de apartamentos de la Torre 2 (Lote 21), portado de visor-oliv-3d (src/almar.js).
 // Datos de HubSpot (data/almar_units.json). Cada apartamento es un prisma delimitado (data/almar_units_geom.json),
@@ -120,6 +121,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       <p class="p-cap">Estado y plano de HubSpot. Huella medida del IFC (incluye balcón y muros). Área y tipo pendientes: HubSpot registra 8 apartamentos por piso y el IFC 7.</p>
       ${panosOf(u).length ? '<button id="p-pano" class="p-primary">Ver interior 360°</button>' : ''}
       ${interiores.fotos.length ? '<button id="p-fotos">Ver fotos</button>' : ''}
+      ${interiores.modelo3d ? '<button id="p-3d">Ver interior 3D</button>' : ''}
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
     } else panel.innerHTML = `
       <div class="p-kind">Apartamento · Tipo ${u.tipo}</div>
@@ -138,9 +140,11 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       <div class="p-cap">Plano tipo ${u.tipo}</div>
       ${panosOf(u).length ? '<button id="p-pano" class="p-primary">Ver interior 360°</button>' : ''}
       ${interiores.fotos.length ? '<button id="p-fotos">Ver fotos</button>' : ''}
+      ${interiores.modelo3d ? '<button id="p-3d">Ver interior 3D</button>' : ''}
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
     panel.querySelector('#p-pano')?.addEventListener('click', () => openPano(`${code(u)} · interior`, panosOf(u)));
     panel.querySelector('#p-fotos')?.addEventListener('click', () => openGallery(code(u), interiores.fotos));
+    panel.querySelector('#p-3d')?.addEventListener('click', () => openInterior3d(`${code(u)} · interior 3D`, interiores.modelo3d));
     const plan = panel.querySelector('.p-plan');
     if (plan) plan.onclick = (e) => {
       const box = document.createElement('div');

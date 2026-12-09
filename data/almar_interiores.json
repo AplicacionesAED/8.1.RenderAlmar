@@ -21,6 +21,8 @@
   ],
   "porTipo": {},
   "porUnidad": {},
+  "notaModelo3d": "Interior 3D (src/interior3d.js): GLB del IFC APTO_INDIVIDUAL (Revit 2025), el mismo para todos los apartamentos.",
+  "modelo3d": "/models/apto/apto.glb",
   "notaFotos": "Galeria de fotos fijas (renders planos, no 360): la misma lista para todos los apartamentos.",
   "fotos": [
     { "nombre": "Sala", "foto": "/interiores/almar/fotos/sala-1.jpg", "mini": "/interiores/almar/fotos/miniaturas/sala-1.jpg" },

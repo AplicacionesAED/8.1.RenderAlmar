@@ -7,7 +7,7 @@ import l16Mats from '../data/l16_materials.json';
 import topMats from '../data/top_materials.json';
 import topRoles from '../data/top_roles.json';
 import { ifcMaterial, TEX_TIER } from './materials.js';
-import { makeMaterials } from './materials.js';
+import { makeMaterials, worldUV } from './materials.js';
 import { scatter } from './vegetation.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { sunAt, smooth } from './sun.js';
@@ -67,26 +67,6 @@ const mat = (color, rough = 0.9) => new THREE.MeshStandardMaterial({ color, roug
 const MM = makeMaterials(renderer);
 const M = { earth: MM.earth, paved: MM.paved, concrete: mat(0xe4ddcf) };
 
-// UV en coordenadas de mundo (metros / tile): la textura mantiene su escala real sobre el terreno
-function worldUV(o, tile) {
-  const pos = o.geometry.attributes.position;
-  const uv = new Float32Array(pos.count * 2);
-  const nor = o.geometry.attributes.normal;
-  const v = new THREE.Vector3(), n = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-    n.fromBufferAttribute(nor, i).transformDirection(o.matrixWorld);
-    // caras inclinadas o verticales: se proyecta de lado para que no se estire la textura
-    if (Math.abs(n.y) < 0.6) {
-      uv[i * 2] = (v.x * Math.abs(n.z) + v.z * Math.abs(n.x)) / tile;
-      uv[i * 2 + 1] = v.y / tile;
-    } else {
-      uv[i * 2] = v.x / tile;
-      uv[i * 2 + 1] = v.z / tile;
-    }
-  }
-  o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-}
 const walls = []; // materiales que usan el plano de corte
 const useClip = (m) => { m.clippingPlanes = [clip]; walls.push(m); return m; };
 

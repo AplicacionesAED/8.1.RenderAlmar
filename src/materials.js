@@ -28,6 +28,27 @@ function phx(id, size, uvMeters = 1, tint = 0xffffff) {
   return m;
 }
 
+// UV en coordenadas de mundo (metros / tile): la textura mantiene su escala real sobre el terreno
+export function worldUV(o, tile) {
+  const pos = o.geometry.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  const nor = o.geometry.attributes.normal;
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+    n.fromBufferAttribute(nor, i).transformDirection(o.matrixWorld);
+    // caras inclinadas o verticales: se proyecta de lado para que no se estire la textura
+    if (Math.abs(n.y) < 0.6) {
+      uv[i * 2] = (v.x * Math.abs(n.z) + v.z * Math.abs(n.x)) / tile;
+      uv[i * 2 + 1] = v.y / tile;
+    } else {
+      uv[i * 2] = v.x / tile;
+      uv[i * 2 + 1] = v.z / tile;
+    }
+  }
+  o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 // Ruido de valor simple, determinista
 function noiseCanvas(size, draw) {
   const c = document.createElement('canvas');
