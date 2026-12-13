@@ -11,9 +11,9 @@ import DRON from '../data/orbital_dron.json';
 // ortofoto: data/orbital_dron.json. 117 vistas, vuelta completa (sin 141°-147°, donde no hay video: de 138° se pasa a 150°).
 //
 // Fluidez (13-dic-2026): cada foto viene en dos tamaños. Las de movimiento (livianas) se descargan todas al entrar y las
-// cercanas al ángulo actual se decodifican por adelantado fuera del hilo principal (ImageBitmap); al girar se funden dos
-// fotos vecinas según el ángulo exacto y la cámara se interpola entre las dos. Al detenerse se trae la de reposo (máxima
-// calidad) de esa toma y se funde encima. Todo se pinta en un lienzo 2D (#orbimg) en el mismo cuadro que la escena 3D.
+// cercanas al ángulo actual se decodifican por adelantado fuera del hilo principal (ImageBitmap), así cada cambio de toma
+// es inmediato. Al detenerse se trae la de reposo (máxima calidad) de esa toma y se funde encima. Sin inercia ni fundido
+// entre tomas (13-dic-2026, pedido del usuario: el recorrido extra al soltar y el cartel del club deslizándose molestaban). Todo se pinta en un lienzo 2D (#orbimg) en el mismo cuadro que la escena 3D.
 const FALTAN = new Set([141, 144, 147]);
 const FRAMES = Object.keys(DRON.poses).map(Number).filter((a) => a % 3 === 0 && !FALTAN.has(a)).sort((a, b) => a - b);
 const N = FRAMES.length;
@@ -119,13 +119,12 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     }).catch(() => {});
   }
 
-  // --- Cámara: la de la foto, interpolada entre dos fotos vecinas cuando se está entre ellas
-  const pa = new THREE.Vector3(), pb = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-  function setCamera(i, j, t) {
-    const A = DRON.poses[FRAMES[i]], B = DRON.poses[FRAMES[j]];
-    camera.position.copy(pa.fromArray(A.p).lerp(pb.fromArray(B.p), t));
+  // --- Cámara: la de la foto que se ve
+  function setCamera(i) {
+    const { p, q } = DRON.poses[FRAMES[i]];
+    camera.position.fromArray(p);
     camera.up.set(0, 1, 0);
-    camera.quaternion.copy(qa.fromArray(A.q).slerp(qb.fromArray(B.q), t));
+    camera.quaternion.fromArray(q);
   }
   // el bitmap disponible más cercano a una posición (si la exacta aún no está decodificada)
   function nearestReady(i) {
@@ -133,50 +132,39 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     return -1;
   }
 
-  // Pinta la foto en el lienzo y deja la cámara lista. Devuelve true si hubo cambio (hay que redibujar la escena 3D).
-  function paint(now, blend) {
-    let i = blend ? Math.floor(pos) : Math.round(pos), t = blend ? pos - Math.floor(pos) : 0;
-    i = ((i % N) + N) % N;
-    let j = (i + 1) % N;
-    if (t < 0.02 || t > 0.98) { if (t > 0.98) i = j; t = 0; }
-    if (!bitmaps.has(i)) { const k = nearestReady(i); if (k < 0) return false; i = k; t = 0; }
-    if (t && !bitmaps.has(j)) t = 0;
-    const hdOn = hd && hd.i === i && !t && !moving;
+  // Pinta la foto en el lienzo y deja la cámara lista. Una sola foto por cuadro, con su cámara exacta: así los prismas y
+  // los puntos de interés quedan clavados al terreno. Devuelve true si hubo cambio (hay que redibujar la escena 3D).
+  function paint(now) {
+    let i = ((Math.round(pos) % N) + N) % N;
+    if (!bitmaps.has(i)) { i = nearestReady(i); if (i < 0) return false; }
+    const hdOn = hd && hd.i === i && !moving;
     const fade = hdOn ? Math.min(1, (now - hd.t0) / 200) : 0;
-    const key = `${i}|${t.toFixed(3)}|${hdOn ? fade.toFixed(2) : '-'}|${view.width}`;
+    const key = `${i}|${hdOn ? fade.toFixed(2) : '-'}|${view.width}`;
     if (key === drawn) return false;
     drawn = key;
     const W = view.width, H = view.height;
     ctx.globalAlpha = 1;
     ctx.drawImage(bitmaps.get(i), 0, 0, W, H);
-    if (t) { ctx.globalAlpha = t; ctx.drawImage(bitmaps.get(j), 0, 0, W, H); }
-    if (hdOn) { ctx.globalAlpha = fade; ctx.drawImage(hd.bmp, 0, 0, W, H); }
-    ctx.globalAlpha = 1;
-    setCamera(i, j, t);
+    if (hdOn) { ctx.globalAlpha = fade; ctx.drawImage(hd.bmp, 0, 0, W, H); ctx.globalAlpha = 1; } // misma toma, más nítida
+    setCamera(i);
     state.angle = FRAMES[i];
     info.textContent = `${FRAMES[i]}° · arrastra o usa ← →` + (state.loaded.size < N ? ` · cargando ${state.loaded.size}/${N}` : '');
     return true;
   }
 
-  // --- Movimiento: arrastre con inercia, flechas a velocidad fija y asentamiento suave en la foto más cercana
-  let vel = 0, dragX = null, lastX = 0, lastT = 0, keyDir = 0;
-  const SNAP = 10; // rapidez del asentamiento (1/s)
+  // --- Movimiento: la toma sigue al arrastre sin retraso y se detiene donde se suelta (sin inercia); flechas a 60°/s
+  let dragX = null, keyDir = 0;
   function tick(now) {
     if (!state.active) return false;
     const dt = Math.min(0.05, (now - (tick.last ?? now)) / 1000); tick.last = now;
-    if (keyDir) target += keyDir * 20 * dt;                   // 60°/s = 20 fotos/s
-    else if (dragX === null && Math.abs(vel) > 2.5) { target += vel * dt; vel *= Math.exp(-3.2 * dt); } // inercia
-    else if (dragX === null) { vel = 0; target += (Math.round(target) - target) * Math.min(1, SNAP * dt); } // asentar
+    if (keyDir) target += keyDir * 20 * dt; // 60°/s = 20 fotos/s
     const before = pos;
-    pos += (target - pos) * Math.min(1, 22 * dt);
-    if (Math.abs(target - pos) < 0.002) pos = target;
-    moving = dragX !== null || keyDir !== 0 || Math.abs(vel) > 2.5 || Math.abs(pos - Math.round(pos)) > 0.004;
+    pos = target;
+    moving = dragX !== null || keyDir !== 0;
     if (moving) lastMove = now;
-    if (pos !== before || moving) { want(); state.want = angleOf(target); }
+    if (pos !== before) { want(); state.want = angleOf(target); }
     if (!moving && now - lastMove > 90 && state.loaded.size) askHd(((Math.round(pos) % N) + N) % N);
-    // fundido entre fotos solo con giro activo (arrastre, flechas o inercia); al asentarse, la foto más cercana sin mezcla
-    const spinning = dragX !== null || keyDir !== 0 || Math.abs(vel) > 2.5;
-    return paint(now, spinning) || (hd && now - hd.t0 < 220);
+    return paint(now) || (hd && now - hd.t0 < 220);
   }
 
   // aviso de giro (#spin-hint): se muestra al entrar y se oculta al primer giro o a los 6 s
@@ -186,36 +174,29 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   addEventListener('almar:disponibilidad', () => { if (state.active) showHint(); }); // al abrir la sección (showcase.js)
 
   // arrastrar en horizontal gira (vuelta completa); cada 12 px una foto (3°), como antes 4 px por grado
+  let lastX = 0;
   canvas.addEventListener('pointerdown', (e) => {
     if (!state.active || fixed() || e.button !== 0) return;
-    hideHint(); dragX = lastX = e.clientX; lastT = performance.now(); vel = 0;
+    hideHint(); dragX = lastX = e.clientX;
   });
   addEventListener('pointermove', (e) => {
     if (!state.active || dragX === null) return;
-    const now = performance.now(), d = -(e.clientX - lastX) / 12; // arrastrar a la derecha: ángulo menor
-    target += d;
-    const dt = Math.max(0.008, (now - lastT) / 1000);
-    vel = vel * 0.6 + (d / dt) * 0.4; // fotos por segundo, suavizado
-    lastX = e.clientX; lastT = now; dragX = e.clientX;
+    target -= (e.clientX - lastX) / 12; // arrastrar a la derecha: ángulo menor
+    lastX = dragX = e.clientX;
   });
-  addEventListener('pointerup', () => {
-    if (dragX === null) return;
-    if (performance.now() - lastT > 80) vel = 0; // se soltó quieto: sin inercia
-    vel = Math.max(-40, Math.min(40, vel));
-    dragX = null;
-  });
+  addEventListener('pointerup', () => { if (dragX !== null) { dragX = null; target = Math.round(target); } });
   addEventListener('keydown', (e) => {
     if (!state.active || fixed() || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
     e.preventDefault();
     if (e.repeat) return;
-    hideHint(); vel = 0;
+    hideHint();
     keyDir = e.code === 'ArrowLeft' ? 1 : -1;
   });
   addEventListener('keyup', (e) => {
-    if ((e.code === 'ArrowLeft' && keyDir === 1) || (e.code === 'ArrowRight' && keyDir === -1)) keyDir = 0;
+    if ((e.code === 'ArrowLeft' && keyDir === 1) || (e.code === 'ArrowRight' && keyDir === -1)) { keyDir = 0; target = Math.round(target); }
   });
-  addEventListener('blur', () => { keyDir = 0; });
-  function jumpTo(a) { target = pos = slot(a); vel = 0; drawn = ''; want(); invalidate(); }
+  addEventListener('blur', () => { keyDir = 0; target = Math.round(target); });
+  function jumpTo(a) { target = pos = Math.round(slot(a)); drawn = ''; want(); invalidate(); }
   // al volver a Inicio con la órbita ya abierta, regresa a su toma fija
   addEventListener('almar:seccion', () => { if (state.active && fixed()) jumpTo(INICIO); });
 
