@@ -125,6 +125,9 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     camera.position.fromArray(p);
     camera.up.set(0, 1, 0);
     camera.quaternion.fromArray(q);
+    // al día de inmediato: el cartel del club y la selección de apartamentos (rayo del mouse) usan esta matriz, y three.js
+    // solo la actualiza sola al dibujar la escena 3D, que sin prismas a la vista no se dibuja
+    camera.updateMatrixWorld();
   }
   // el bitmap disponible más cercano a una posición (si la exacta aún no está decodificada)
   function nearestReady(i) {
