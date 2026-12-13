@@ -25,7 +25,7 @@ export function createShowcase({ setMode }) {
   const sb = document.getElementById('sb');
   const nav = sb.querySelector('nav');
   const secs = Object.fromEntries(SECTIONS.map(([id]) => [id, document.getElementById(`sec-${id}`)]));
-  let current = null, dispoMode = 'real', tipo = TIPOS[0]?.tipo;
+  let current = null, tipo = TIPOS[0]?.tipo;
 
   nav.innerHTML = SECTIONS.map(([id, label], i) => `
     <button type="button" data-s="${id}"><span class="n">0${i + 1}</span><span>${label}</span>${id === 'unidades' ? '<span class="chev" aria-hidden="true">›</span>' : ''}</button>
@@ -159,12 +159,6 @@ export function createShowcase({ setMode }) {
     nav.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t.tipo));
   }
 
-  // Disponibilidad: órbita realista (fotos) o modelo 3D navegable, ambos con los apartamentos por estado
-  const dispoTabs = document.getElementById('dispo-tabs');
-  dispoTabs.querySelectorAll('[data-m]').forEach((b) => {
-    b.onclick = () => { dispoMode = b.dataset.m; go('disponibilidad'); };
-  });
-
   document.querySelectorAll('.sec [data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
   document.getElementById('legal').onclick = () => document.getElementById('legal-dlg').showModal();
 
@@ -176,11 +170,9 @@ export function createShowcase({ setMode }) {
     nav.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === id));
     nav.querySelector('[data-sub="unidades"]').classList.toggle('open', id === 'unidades');
     if (id === 'unidades') renderUnidades();
-    // escena: el modelo 3D solo en Disponibilidad si se eligió; en lo demás, la órbita realista de fondo
-    setMode(id === 'disponibilidad' && dispoMode === 'units' ? 'units' : 'real');
+    setMode('real'); // escena: siempre la órbita realista de fondo
     if (id === 'disponibilidad') dispatchEvent(new Event('almar:disponibilidad')); // aviso de giro de la órbita
     dispatchEvent(new Event('almar:seccion')); // la órbita fija su toma en Inicio
-    dispoTabs.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === dispoMode));
     if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
     if (matchMedia('(max-width: 760px)').matches) setOpen(false);
   }

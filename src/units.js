@@ -6,7 +6,6 @@ import interiores from '../data/almar_interiores.json';
 import l16 from '../data/l16_units_geom.json';
 import { openPano } from './pano.js';
 import { openGallery } from './gallery.js';
-import { openInterior3d } from './interior3d.js';
 
 // Selector de apartamentos de la Torre 2 (Lote 21), portado de visor-oliv-3d (src/almar.js).
 // Datos de HubSpot (data/almar_units.json). Cada apartamento es un prisma delimitado (data/almar_units_geom.json),
@@ -144,7 +143,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
     panel.querySelector('#p-pano')?.addEventListener('click', () => openPano(`${code(u)} · interior`, panosOf(u)));
     panel.querySelector('#p-fotos')?.addEventListener('click', () => openGallery(code(u), interiores.fotos));
-    panel.querySelector('#p-3d')?.addEventListener('click', () => openInterior3d(`${code(u)} · interior 3D`, interiores.modelo3d));
+    panel.querySelector('#p-3d')?.addEventListener('click', () => import('./interior3d.js').then((m) => m.openInterior3d(`${code(u)} · interior 3D`, interiores.modelo3d))); // se descarga al pulsar
     const plan = panel.querySelector('.p-plan');
     if (plan) plan.onclick = (e) => {
       const box = document.createElement('div');
@@ -229,6 +228,8 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   const applyVis = () => { group.visible = active && hiddenT !== TOWER; group1.visible = active && hiddenT !== 1; };
   return {
     hideTower(t) { hiddenT = t; applyVis(); },
+    // ¿hay algún prisma a la vista? (si no, la órbita no necesita dibujar la escena 3D)
+    anyVisible: () => active && [...meshes.values()].some((x) => x.mesh.visible),
     setActive(on) {
       active = on;
       applyVis();

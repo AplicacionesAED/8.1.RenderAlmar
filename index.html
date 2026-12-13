@@ -280,33 +280,9 @@
 </style>
 </head>
 <body>
-<img id="orbimg" alt="" draggable="false">
+<canvas id="orbimg"></canvas>
 <canvas id="c"></canvas>
 <div id="brand">Almar</div>
-<div id="ui">
-  <div class="seg" role="group" aria-label="Modo">
-    <button id="m-orbit" class="on" type="button">Vista libre</button>
-    <button id="m-units" type="button">Apartamentos</button>
-    <button id="m-real" type="button" title="Fotos de Twinmotion con los apartamentos encima">Órbita realista</button>
-  </div>
-  <div id="focus" class="seg" role="group" aria-label="Torre a mirar">
-    <button data-f="all" class="on" type="button">Todas</button>
-    <button data-f="t1" type="button">Torre 1</button>
-    <button data-f="t2" type="button">Torre 2</button>
-    <button data-f="t3" type="button" title="Futura torre: solo el punto de giro">Torre 3</button>
-  </div>
-  <label class="hour">Hora <input id="hour" type="range" min="5" max="20" step="0.25" value="17.25"><output id="hourv">17:15</output></label>
-  <button id="camBtn" type="button" aria-expanded="false" aria-controls="campanel">Cámara</button>
-</div>
-<div id="campanel" class="glass" hidden>
-  <h3>Cámara</h3>
-  <div class="cam-row"><label for="cam-dist-n" title="Se ajusta sola al mover la altura o la inclinación">Distancia</label><span><input id="cam-dist-n" type="number" min="15" max="250" step="0.1" inputmode="decimal"> m</span><input id="cam-dist" type="range" min="15" max="250" step="0.5" aria-label="Distancia"></div>
-  <div class="cam-row"><label for="cam-h-n">Altura sobre el piso</label><span><input id="cam-h-n" type="number" min="0.5" max="200" step="0.5" inputmode="decimal"> m</span><input id="cam-h" type="range" min="0.5" max="200" step="0.5" aria-label="Altura sobre el piso"></div>
-  <div class="cam-row"><label for="cam-elev-n">Inclinación (sobre el horizonte)</label><span><input id="cam-elev-n" type="number" min="2" max="80" step="0.1" inputmode="decimal"> °</span><input id="cam-elev" type="range" min="2" max="80" step="0.1" aria-label="Inclinación sobre el horizonte"></div>
-  <div class="cam-row"><label for="cam-az-n">Ángulo de giro</label><span><input id="cam-az-n" type="number" min="-180" max="180" step="1" inputmode="numeric"> °</span><input id="cam-az" type="range" min="-180" max="180" step="1" aria-label="Ángulo de giro"></div>
-  <div class="cam-row"><label for="cam-mm-n">Lente</label><span><input id="cam-mm-n" type="number" min="14" max="85" step="1" inputmode="numeric"> mm</span><input id="cam-mm" type="range" min="14" max="85" step="1" aria-label="Lente"></div>
-  <button id="cam-reset" type="button">Restablecer</button>
-</div>
 <div id="orbinfo" class="glass"></div>
 <div id="poi-club" class="poi">
   <button type="button" data-dlg="club-dlg" aria-haspopup="dialog">Matimbá Club</button><i></i>
@@ -338,7 +314,6 @@
     <span>›</span></div>
   <div>Arrastra a la izquierda o a la derecha para girar<br>o usa las flechas <kbd>←</kbd> <kbd>→</kbd></div>
 </div>
-<div id="orbithint">Arrastra para girar alrededor de las torres · WASD o clic derecho para desplazarte</div>
 <button type="button" id="list-toggle" aria-controls="list" aria-expanded="true">Apartamentos ›</button>
 <div id="list" class="glass" aria-label="Apartamentos"></div>
 <div id="panel" class="glass" hidden></div>
@@ -357,10 +332,6 @@
 <section class="sec" id="sec-zonas" aria-label="Zonas comunes"></section>
 <section class="sec" id="sec-unidades" aria-label="Unidades"></section>
 <section class="sec" id="sec-disponibilidad" aria-label="Disponibilidad">
-  <div id="dispo-tabs" class="tabs" role="tablist">
-    <button type="button" role="tab" data-m="real">Órbita realista</button>
-    <button type="button" role="tab" data-m="units">Modelo 3D</button>
-  </div>
 </section>
 <section class="sec" id="sec-contacto" aria-label="Contacto"></section>
 <dialog id="legal-dlg">
