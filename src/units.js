@@ -2,10 +2,7 @@ import * as THREE from 'three';
 import almar from '../data/almar_units.json';
 import levels from '../data/almar_levels.json';
 import geom from '../data/almar_units_geom.json';
-import interiores from '../data/almar_interiores.json';
 import l16 from '../data/l16_units_geom.json';
-import { openPano } from './pano.js';
-import { openGallery } from './gallery.js';
 
 // Selector de apartamentos de la Torre 2 (Lote 21), portado de visor-oliv-3d (src/almar.js).
 // Datos de HubSpot (data/almar_units.json). Cada apartamento es un prisma delimitado (data/almar_units_geom.json),
@@ -30,8 +27,6 @@ const fmt = (n) => n.toLocaleString('es-CO', { maximumFractionDigits: 2 });
 const key = (u) => `${u.t}-${u.n}`; // los números se repiten entre torres
 const code = (u) => `Torre ${u.t} - ${u.n}`;
 const planUrl = (u) => `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`;
-// panoramas del apartamento: los de su unidad, si no los de su tipo, si no los de por defecto
-const panosOf = (u) => interiores.porUnidad[`${u.t}-${u.n}`] ?? interiores.porTipo[u.tipo] ?? interiores.porDefecto;
 
 // onPivot(centro, torre, cotaPiso): el apartamento elegido pasa a ser el punto de giro de la cámara; onPivot(null) lo suelta
 export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
@@ -118,9 +113,6 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       ${hub ? `<img class="p-plan" src="${planUrl(hub)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">
       <div class="p-cap">Plano de HubSpot del ${u.n}: puede no coincidir con este apartamento del IFC (${u.g})</div>` : ''}
       <p class="p-cap">Estado y plano de HubSpot. Huella medida del IFC (incluye balcón y muros). Área y tipo pendientes: HubSpot registra 8 apartamentos por piso y el IFC 7.</p>
-      ${panosOf(u).length ? '<button id="p-pano" class="p-primary">Ver interior 360°</button>' : ''}
-      ${interiores.fotos.length ? '<button id="p-fotos">Ver fotos</button>' : ''}
-      ${interiores.modelo3d ? '<button id="p-3d">Ver interior 3D</button>' : ''}
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
     } else panel.innerHTML = `
       <div class="p-kind">Apartamento · Tipo ${u.tipo}</div>
@@ -137,13 +129,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       </dl>
       <img class="p-plan" src="${planUrl(u)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">
       <div class="p-cap">Plano tipo ${u.tipo}</div>
-      ${panosOf(u).length ? '<button id="p-pano" class="p-primary">Ver interior 360°</button>' : ''}
-      ${interiores.fotos.length ? '<button id="p-fotos">Ver fotos</button>' : ''}
-      ${interiores.modelo3d ? '<button id="p-3d">Ver interior 3D</button>' : ''}
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
-    panel.querySelector('#p-pano')?.addEventListener('click', () => openPano(`${code(u)} · interior`, panosOf(u)));
-    panel.querySelector('#p-fotos')?.addEventListener('click', () => openGallery(code(u), interiores.fotos));
-    panel.querySelector('#p-3d')?.addEventListener('click', () => import('./interior3d.js').then((m) => m.openInterior3d(`${code(u)} · interior 3D`, interiores.modelo3d))); // se descarga al pulsar
     const plan = panel.querySelector('.p-plan');
     if (plan) plan.onclick = (e) => {
       const box = document.createElement('div');
