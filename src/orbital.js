@@ -266,6 +266,8 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
 
   // ubica cada punto de interés en pantalla con la cámara de la foto; se oculta si queda detrás o fuera de la vista
   function placePois() {
+    // la matriz de la cámara solo se actualiza sola al dibujar la escena 3D, y sin prismas a la vista no se dibuja
+    camera.updateMatrixWorld();
     const box = canvas.getBoundingClientRect();
     for (const poi of pois) {
       v.fromArray(poi.p).project(camera);
