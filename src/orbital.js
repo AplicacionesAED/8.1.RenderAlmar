@@ -134,8 +134,8 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   }
 
   // Pinta la foto en el lienzo y deja la cámara lista. Devuelve true si hubo cambio (hay que redibujar la escena 3D).
-  function paint(now) {
-    let i = Math.floor(pos), t = pos - i;
+  function paint(now, blend) {
+    let i = blend ? Math.floor(pos) : Math.round(pos), t = blend ? pos - Math.floor(pos) : 0;
     i = ((i % N) + N) % N;
     let j = (i + 1) % N;
     if (t < 0.02 || t > 0.98) { if (t > 0.98) i = j; t = 0; }
@@ -165,16 +165,18 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     if (!state.active) return false;
     const dt = Math.min(0.05, (now - (tick.last ?? now)) / 1000); tick.last = now;
     if (keyDir) target += keyDir * 20 * dt;                   // 60°/s = 20 fotos/s
-    else if (dragX === null && Math.abs(vel) > 0.6) { target += vel * dt; vel *= Math.exp(-3.2 * dt); } // inercia
+    else if (dragX === null && Math.abs(vel) > 2.5) { target += vel * dt; vel *= Math.exp(-3.2 * dt); } // inercia
     else if (dragX === null) { vel = 0; target += (Math.round(target) - target) * Math.min(1, SNAP * dt); } // asentar
     const before = pos;
     pos += (target - pos) * Math.min(1, 22 * dt);
     if (Math.abs(target - pos) < 0.002) pos = target;
-    moving = dragX !== null || keyDir !== 0 || Math.abs(vel) > 0.6 || Math.abs(pos - Math.round(pos)) > 0.004;
+    moving = dragX !== null || keyDir !== 0 || Math.abs(vel) > 2.5 || Math.abs(pos - Math.round(pos)) > 0.004;
     if (moving) lastMove = now;
     if (pos !== before || moving) { want(); state.want = angleOf(target); }
     if (!moving && now - lastMove > 90 && state.loaded.size) askHd(((Math.round(pos) % N) + N) % N);
-    return paint(now) || (hd && now - hd.t0 < 220);
+    // fundido entre fotos solo con giro activo (arrastre, flechas o inercia); al asentarse, la foto más cercana sin mezcla
+    const spinning = dragX !== null || keyDir !== 0 || Math.abs(vel) > 2.5;
+    return paint(now, spinning) || (hd && now - hd.t0 < 220);
   }
 
   // aviso de giro (#spin-hint): se muestra al entrar y se oculta al primer giro o a los 6 s
