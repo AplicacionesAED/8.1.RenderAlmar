@@ -76,6 +76,20 @@
   #panel .p-primary{background:var(--accent);color:#fff;border-color:transparent}
   .lightbox{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(30,25,20,.55);cursor:zoom-out}
   .lightbox img{max-width:92vw;max-height:90vh;background:#fff;padding:12px}
+  /* Interior 360 del apartamento (src/interior.js): mismo diseño que el visor de RENDER_360_APTO, solo vista realista */
+  .int360{position:fixed;inset:0;z-index:60;background:#16140f;color:#f4efe6;font:14px/1.35 "Segoe UI",system-ui,sans-serif}
+  .int360 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;transition:opacity .25s}
+  .int360 canvas:active{cursor:grabbing}
+  .int-panel{position:absolute;background:rgba(24,22,19,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+  .int-cab{top:14px;left:14px;padding:10px 14px}
+  .int-cab b{font-size:16px;letter-spacing:.04em;font-weight:600}
+  .int-cab span{display:block;opacity:.75;font-size:12px}
+  .int-x{top:14px;right:14px;width:42px;height:42px;color:#f4efe6;font-size:24px;line-height:1;cursor:pointer}
+  .int-x:hover{background:#c9a36a;color:#1b1710}
+  .int-puntos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .int-aro{pointer-events:visiblePainted;cursor:pointer;fill:rgba(255,255,255,.001);stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 0 2px rgba(0,0,0,.45));transition:fill .2s,stroke-width .2s}
+  .int-aro:hover{fill:rgba(255,255,255,.16);stroke-width:3.2}
+  .int-etiqueta{position:absolute;transform:translate(-50%,-100%);background:rgba(24,22,19,.62);backdrop-filter:blur(6px);padding:3px 10px;border-radius:10px;font-size:12px;white-space:nowrap;pointer-events:none;display:none}
   @keyframes spot-pulse{50%{box-shadow:0 0 0 8px rgba(255,255,255,.18),0 2px 10px rgba(0,0,0,.35)}}
   @media (max-width:640px){#list{display:none!important} #panel{left:16px;right:16px;width:auto;top:auto;bottom:70px}}
   /* --- Presentación: barra lateral flotante y secciones (src/showcase.js) --- */

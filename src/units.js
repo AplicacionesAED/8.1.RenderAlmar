@@ -3,6 +3,7 @@ import almar from '../data/almar_units.json';
 import levels from '../data/almar_levels.json';
 import geom from '../data/almar_units_geom.json';
 import l16 from '../data/l16_units_geom.json';
+import { interiorOf, openInterior } from './interior.js';
 
 // Selector de apartamentos de la Torre 2 (Lote 21), portado de visor-oliv-3d (src/almar.js).
 // Datos de HubSpot (data/almar_units.json). Cada apartamento es un prisma delimitado (data/almar_units_geom.json),
@@ -113,6 +114,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       ${hub ? `<img class="p-plan" src="${planUrl(hub)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">
       <div class="p-cap">Plano de HubSpot del ${u.n}: puede no coincidir con este apartamento del IFC (${u.g})</div>` : ''}
       <p class="p-cap">Estado y plano de HubSpot. Huella medida del IFC (incluye balcón y muros). Área y tipo pendientes: HubSpot registra 8 apartamentos por piso y el IFC 7.</p>
+      ${interiorOf(u.t, u.n) ? '<button id="p-int" class="p-primary">Ver interior 360°</button>' : ''}
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
     } else panel.innerHTML = `
       <div class="p-kind">Apartamento · Tipo ${u.tipo}</div>
@@ -129,6 +131,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       </dl>
       <img class="p-plan" src="${planUrl(u)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">
       <div class="p-cap">Plano tipo ${u.tipo}</div>
+      ${interiorOf(u.t, u.n) ? '<button id="p-int" class="p-primary">Ver interior 360°</button>' : ''}
       <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
     const plan = panel.querySelector('.p-plan');
     if (plan) plan.onclick = (e) => {
@@ -138,6 +141,8 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       box.onclick = () => box.remove();
       document.body.appendChild(box);
     };
+    const int = interiorOf(u.t, u.n);
+    if (int) document.getElementById('p-int').onclick = () => openInterior(`${code(u)} · Tipología ${int.tipologia}`, int);
     document.getElementById('p-close').onclick = () => select(null);
   }
 

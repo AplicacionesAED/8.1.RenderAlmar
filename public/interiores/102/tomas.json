@@ -1,0 +1,155 @@
+{
+ "fuente": "RENDER_360_APTO/publico/tomas_102.json",
+ "tomas": [
+  {
+   "id": "terraza",
+   "nombre": "Terraza",
+   "p": [
+    66.3,
+    -13.0,
+    13.5
+   ],
+   "mira": 260,
+   "vista": 260,
+   "saltos": [
+    "sala_cocina",
+    "rec_ppal"
+   ],
+   "marcas": {
+    "sala_cocina": [
+     67.0,
+     -15.95
+    ],
+    "rec_ppal": [
+     68.15,
+     -13.5
+    ]
+   }
+  },
+  {
+   "id": "sala_cocina",
+   "nombre": "Sala y cocina",
+   "p": [
+    72.3,
+    -16.3,
+    13.5
+   ],
+   "mira": 175,
+   "vista": 175,
+   "saltos": [
+    "terraza",
+    "rec_ppal",
+    "rec_2"
+   ],
+   "marcas": {
+    "terraza": [
+     67.988,
+     -15.766
+    ],
+    "rec_ppal": [
+     71.652,
+     -14.666
+    ],
+    "rec_2": [
+     75.503,
+     -16.428
+    ]
+   }
+  },
+  {
+   "id": "rec_ppal",
+   "nombre": "Recámara principal",
+   "p": [
+    71.9,
+    -14.8,
+    13.5
+   ],
+   "mira": 143,
+   "vista": 143,
+   "saltos": [
+    "sala_cocina",
+    "terraza",
+    "bano_ppal"
+   ],
+   "marcas": {
+    "sala_cocina": [
+     71.794,
+     -15.922
+    ],
+    "terraza": [
+     68.5,
+     -13.5
+    ],
+    "bano_ppal": [
+     72.55,
+     -13.1
+    ]
+   }
+  },
+  {
+   "id": "bano_ppal",
+   "nombre": "Baño principal",
+   "p": [
+    74.5,
+    -13.4,
+    13.5
+   ],
+   "mira": 0,
+   "vista": 0,
+   "saltos": [
+    "rec_ppal"
+   ],
+   "marcas": {
+    "rec_ppal": [
+     72.63,
+     -13.338
+    ]
+   }
+  },
+  {
+   "id": "rec_2",
+   "nombre": "Recámara 2",
+   "p": [
+    75.4,
+    -17.5,
+    13.5
+   ],
+   "mira": 312,
+   "vista": 312,
+   "saltos": [
+    "sala_cocina",
+    "bano_2"
+   ],
+   "marcas": {
+    "sala_cocina": [
+     75.719,
+     -16.398
+    ],
+    "bano_2": [
+     74.377,
+     -18.005
+    ]
+   }
+  },
+  {
+   "id": "bano_2",
+   "nombre": "Baño recámara 2",
+   "p": [
+    74.15,
+    -17.7,
+    13.5
+   ],
+   "mira": 270,
+   "vista": 270,
+   "saltos": [
+    "rec_2"
+   ],
+   "marcas": {
+    "rec_2": [
+     75.49,
+     -17.983
+    ]
+   }
+  }
+ ]
+}

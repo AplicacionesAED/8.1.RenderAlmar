@@ -1,0 +1,201 @@
+{
+ "fuente": "RENDER_360_APTO/publico/tomas_107.json",
+ "tomas": [
+  {
+   "id": "terraza",
+   "nombre": "Terraza",
+   "p": [
+    12.3,
+    7.7,
+    2.7
+   ],
+   "mira": 13,
+   "vista": 193,
+   "saltos": [
+    "sala_cocina",
+    "rec_ppal"
+   ],
+   "marcas": {
+    "rec_ppal": [
+     14.639,
+     9.38
+    ],
+    "sala_cocina": [
+     14.409,
+     6.809
+    ]
+   }
+  },
+  {
+   "id": "sala_cocina",
+   "nombre": "Sala y cocina",
+   "p": [
+    18.85,
+    7.75,
+    2.7
+   ],
+   "mira": 210,
+   "vista": 210,
+   "saltos": [
+    "terraza",
+    "rec_ppal",
+    "rec_2",
+    "rec_3"
+   ],
+   "marcas": {
+    "terraza": [
+     15.024,
+     7.284
+    ],
+    "rec_ppal": [
+     18.048,
+     9.167
+    ],
+    "rec_2": [
+     23.908,
+     9.526
+    ],
+    "rec_3": [
+     22.174,
+     8.514
+    ]
+   }
+  },
+  {
+   "id": "rec_ppal",
+   "nombre": "Recámara principal",
+   "p": [
+    17.98,
+    8.78,
+    2.7
+   ],
+   "mira": 143,
+   "vista": 143,
+   "saltos": [
+    "sala_cocina",
+    "terraza",
+    "bano_ppal"
+   ],
+   "marcas": {
+    "terraza": [
+     14.105,
+     9.127
+    ],
+    "bano_ppal": [
+     18.064,
+     10.783
+    ]
+   }
+  },
+  {
+   "id": "bano_ppal",
+   "nombre": "Baño principal",
+   "p": [
+    20.13,
+    11.37,
+    2.7
+   ],
+   "mira": 43,
+   "vista": 43,
+   "saltos": [
+    "rec_ppal"
+   ],
+   "marcas": {
+    "rec_ppal": [
+     18.422,
+     11.035
+    ]
+   }
+  },
+  {
+   "id": "rec_2",
+   "nombre": "Recámara 2",
+   "p": [
+    26.08,
+    10.98,
+    2.7
+   ],
+   "mira": 43,
+   "vista": 43,
+   "saltos": [
+    "sala_cocina",
+    "bano_2"
+   ],
+   "marcas": {
+    "sala_cocina": [
+     23.653,
+     10.379
+    ],
+    "bano_2": [
+     25.021,
+     10.565
+    ]
+   }
+  },
+  {
+   "id": "bano_2",
+   "nombre": "Baño recámara 2",
+   "p": [
+    23.54,
+    12.36,
+    2.7
+   ],
+   "mira": 165,
+   "vista": 180,
+   "saltos": [
+    "rec_2"
+   ],
+   "marcas": {
+    "rec_2": [
+     24.664,
+     11.606
+    ]
+   }
+  },
+  {
+   "id": "rec_3",
+   "nombre": "Recámara 3",
+   "p": [
+    22.34,
+    8,
+    2.7
+   ],
+   "mira": 323,
+   "vista": 323,
+   "saltos": [
+    "sala_cocina",
+    "bano_3"
+   ],
+   "marcas": {
+    "bano_3": [
+     21.738,
+     6.857
+    ],
+    "sala_cocina": [
+     22.74,
+     9.065
+    ]
+   }
+  },
+  {
+   "id": "bano_3",
+   "nombre": "Baño recámara 3",
+   "p": [
+    21.79,
+    7.15,
+    2.7
+   ],
+   "mira": 248,
+   "vista": 223,
+   "saltos": [
+    "rec_3"
+   ],
+   "marcas": {
+    "rec_3": [
+     23.378,
+     7.814
+    ]
+   }
+  }
+ ]
+}
