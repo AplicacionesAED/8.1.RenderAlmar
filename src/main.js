@@ -95,7 +95,7 @@ function frame(now) {
   if (document.body.classList.contains('int-open')) return; // interior 360 abierto: la órbita queda tapada, en pausa
   if (orbital.tick(now) || now < busyUntil) orbital.render();
 }
-createShowcase({ setMode });
+createShowcase({ setMode, units });
 document.getElementById('load').style.opacity = 0;
 setTimeout(() => document.getElementById('load').remove(), 700);
 window.__scene = { THREE, scene, camera, renderer, setMode, towers: { t1: l16, t2: l21 }, orbital };

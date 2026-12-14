@@ -4,6 +4,7 @@ import levels from '../data/almar_levels.json';
 import geom from '../data/almar_units_geom.json';
 import l16 from '../data/l16_units_geom.json';
 import { interiorOf, openInterior } from './interior.js';
+import { escribirApto, limpiarApto } from './ruta.js';
 
 // Selector de apartamentos de la Torre 2 (Lote 21), portado de visor-oliv-3d (src/almar.js).
 // Datos de HubSpot (data/almar_units.json). Cada apartamento es un prisma delimitado (data/almar_units_geom.json),
@@ -142,7 +143,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       document.body.appendChild(box);
     };
     const int = interiorOf(u.t, u.n);
-    if (int) document.getElementById('p-int').onclick = () => openInterior(`${code(u)} · Tipología ${int.tipologia}`, int);
+    if (int) document.getElementById('p-int').onclick = () => abrirInterior(u, null);
     document.getElementById('p-close').onclick = () => select(null);
   }
 
@@ -155,6 +156,16 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       onPivot?.(box.getCenter(new THREE.Vector3()), u.t, box.min.y, key(u)); // min.y: cota del piso del apartamento
     } else onPivot?.(null);
     listEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', !!u && b.dataset.k === key(u)));
+    if (u) escribirApto(u.t, u.n); else limpiarApto(); // la ruta en la URL sigue al apartamento elegido
+  }
+  // interior 360 del apartamento; la URL lleva la toma (#disponibilidad/torre-1/107/sala_cocina)
+  let cierraInt = null;
+  function abrirInterior(u, toma) {
+    const int = interiorOf(u.t, u.n); if (!int) return;
+    cierraInt?.();
+    cierraInt = openInterior(`${code(u)} · Tipología ${int.tipologia}`, int, {
+      toma, onToma: (id) => escribirApto(u.t, u.n, id), onCerrar: () => { cierraInt = null; escribirApto(u.t, u.n); },
+    });
   }
 
   function buildList() {
@@ -219,6 +230,16 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   const applyVis = () => { group.visible = active && hiddenT !== TOWER; group1.visible = active && hiddenT !== 1; };
   return {
     hideTower(t) { hiddenT = t; applyVis(); },
+    // restaura desde la URL: elige el apartamento y, si trae toma, abre su interior en ella
+    abrir(t, n, toma) {
+      const u = units.find((x) => x.t === t && String(x.n) === String(n));
+      if (!u) { cierraInt?.(); select(null); return false; }
+      if (selected !== u) select(u);
+      if (toma && interiorOf(u.t, u.n)) abrirInterior(u, toma); else cierraInt?.();
+      return true;
+    },
+    // al volver a Disponibilidad la URL recupera el apartamento que seguía elegido
+    escribirRuta() { if (selected) escribirApto(selected.t, selected.n); },
     // ¿hay algún prisma a la vista? (si no, la órbita no necesita dibujar la escena 3D)
     anyVisible: () => active && [...meshes.values()].some((x) => x.mesh.visible),
     setActive(on) {

@@ -1,4 +1,5 @@
 import almar from '../data/almar_units.json';
+import { leer } from './ruta.js';
 
 // Presentación comercial: barra lateral flotante con secciones numeradas sobre la escena 3D.
 // Cada sección decide qué muestra la escena (órbita realista o modelo 3D) y qué capa de contenido va encima.
@@ -21,7 +22,7 @@ const TIPOS = Object.values(almar.unidades.reduce((acc, u) => {
   return acc;
 }, {})).sort((a, b) => a.tipo.localeCompare(b.tipo));
 
-export function createShowcase({ setMode }) {
+export function createShowcase({ setMode, units }) {
   const sb = document.getElementById('sb');
   const nav = sb.querySelector('nav');
   const secs = Object.fromEntries(SECTIONS.map(([id]) => [id, document.getElementById(`sec-${id}`)]));
@@ -173,10 +174,14 @@ export function createShowcase({ setMode }) {
     setMode('real'); // escena: siempre la órbita realista de fondo
     if (id === 'disponibilidad') dispatchEvent(new Event('almar:disponibilidad')); // aviso de giro de la órbita
     dispatchEvent(new Event('almar:seccion')); // la órbita fija su toma en Inicio
-    if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
+    if (leer().seccion !== id) history.replaceState(null, '', `#${id}`); // la ruta de un apartamento ya trae su sección
+    if (id === 'disponibilidad') units?.escribirRuta();
     if (matchMedia('(max-width: 760px)').matches) setOpen(false);
   }
-  addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id !== current) go(id); });
-  go(location.hash.slice(1) || 'inicio');
+  // ruta del apartamento en la URL: al cargar, o si se edita el enlace, se vuelve a ese apartamento (y a su interior)
+  const restaurar = () => { const r = leer(); if (r.seccion === 'disponibilidad' && r.torre) units?.abrir(r.torre, r.apto, r.toma); };
+  addEventListener('hashchange', () => { const r = leer(); if (r.seccion !== current) go(r.seccion); restaurar(); });
+  go(leer().seccion || 'inicio');
+  restaurar();
   return { go };
 }

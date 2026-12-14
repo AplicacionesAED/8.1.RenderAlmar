@@ -35,7 +35,8 @@ const LIM_ARRIBA = 60 * RAD, LIM_ABAJO = 80 * RAD;
 // a poco a su destino; así no hay acercamientos ni alejamientos bruscos
 const ZOOM_MIN = 70, ZOOM_MAX = 100, FOV_ENTRADA = 95;
 
-export function openInterior(title, info) {
+// opc: { toma } toma con la que abre (si existe), onToma(id) al llegar a una toma y onCerrar() al cerrar (ruta en la URL)
+export function openInterior(title, info, opc = {}) {
   const base = `/interiores/${info.apto}`;
   const box = document.createElement('div');
   box.className = 'int360';
@@ -217,6 +218,7 @@ export function openInterior(title, info) {
       svg.append(g);
     }
     sucio = true; cv.style.opacity = 1; yendo = false;
+    opc.onToma?.(id);
     for (const s of t.saltos || []) if (tomas.some((x) => x.id === s)) foto(s); // vecinas por adelantado
   }
 
@@ -250,6 +252,7 @@ export function openInterior(title, info) {
     if (cerrado) return;
     cerrado = true;
     document.body.classList.remove('int-open');
+    opc.onCerrar?.();
     cancelAnimationFrame(raf);
     removeEventListener('resize', onResize);
     removeEventListener('keydown', onKey, true);
@@ -265,7 +268,7 @@ export function openInterior(title, info) {
     if (cerrado) return;
     tomas = cfg.tomas;
     dibujar();
-    ir(tomas[0].id);
+    ir(tomas.some((x) => x.id === opc.toma) ? opc.toma : tomas[0].id);
   }).catch(() => { sub.textContent = 'No se pudo cargar el recorrido'; });
   return close;
 }
