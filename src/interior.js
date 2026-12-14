@@ -156,15 +156,15 @@ export function openInterior(title, info, opc = {}) {
       if (!ve) return;
       // tamaño aparente acotado: ni diminuta al fondo ni gigante pegada a la cámara
       const anchoPx = Math.max(...xs) - Math.min(...xs);
-      const k = anchoPx < 96 ? Math.min(2.6, 96 / anchoPx) : anchoPx > 220 ? Math.max(0.5, 220 / anchoPx) : 1;
+      const k = anchoPx < 58 ? Math.min(2.6, 58 / anchoPx) : anchoPx > 120 ? Math.max(0.4, 120 / anchoPx) : 1;
       if (k !== 1) {
         pts = chevron().map(([a, b]) => punto(a * k, b * k));
         if (pts.some((q) => !q)) { g.style.display = 'none'; return; }
       }
       // a ras del piso la flecha se aplasta en una raya: si queda baja en pantalla se alarga hacia adelante (no hacia los lados)
       const alto = () => Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
-      if (alto() < 30) {
-        const kb = Math.min(3.2, 30 / Math.max(alto(), 4));
+      if (alto() < 20) {
+        const kb = Math.min(3.2, 20 / Math.max(alto(), 4));
         const p2 = chevron().map(([a, b]) => punto(a * k, b * k * kb));
         if (p2.every(Boolean)) pts = p2;
       }
@@ -174,11 +174,13 @@ export function openInterior(title, info, opc = {}) {
       const by0 = Math.min(...pts.map((q) => q[1])), by1 = Math.max(...pts.map((q) => q[1]));
       hit.setAttribute('cx', ((bx0 + bx1) / 2).toFixed(1));
       hit.setAttribute('cy', ((by0 + by1) / 2).toFixed(1));
-      hit.setAttribute('r', Math.max(26, Math.min(70, (bx1 - bx0) / 2 + 8)).toFixed(0));
-      // nombre: pastilla estática justo debajo de la flecha (sin inclinar ni estirar), dentro de la pantalla
+      hit.setAttribute('r', Math.max(22, Math.min(44, (bx1 - bx0) / 2 + 8)).toFixed(0));
+      // nombre: texto estático a distancia fija bajo el centro de la flecha (no depende del ángulo ni de la altura de la flecha), dentro de la pantalla
       if (et) {
-        et.style.left = Math.max(70, Math.min(w - 70, (bx0 + bx1) / 2)).toFixed(0) + 'px';
-        et.style.top = Math.max(84, Math.min(h - 40, by1 + 8)).toFixed(0) + 'px';
+        const mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2 + 30;
+        // sin pegarlo al borde: si la flecha sale de pantalla, el nombre se oculta con ella
+        et.style.visibility = mx < 50 || mx > w - 50 || my < 70 || my > h - 24 ? 'hidden' : '';
+        et.style.left = mx.toFixed(0) + 'px'; et.style.top = my.toFixed(0) + 'px';
       }
     });
   }
