@@ -117,6 +117,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   function preloadHd() {
     if (!FULL_HD) return;
     const worker = () => {
+      if (document.body.classList.contains('int-open')) { setTimeout(worker, 500); return; } // en pausa con el interior 360
       const c = ((Math.round(target) % N) + N) % N;
       let i = -1;
       for (let j = 0; j < N; j++) if (!hdAsked.has(j) && (i < 0 || ring(j, c) < ring(i, c))) i = j;

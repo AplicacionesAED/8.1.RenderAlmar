@@ -10,14 +10,24 @@ const RAD = Math.PI / 180;
 export const interiorOf = (t, n) => INTERIORES[`${t}-${n}`] ?? null;
 
 const VS = 'attribute vec2 p; varying vec2 s; void main(){ s = p; gl_Position = vec4(p, 0., 1.); }';
-const FS = `precision highp float;
-varying vec2 s; uniform sampler2D a; uniform vec3 f, r, u; uniform vec2 t; uniform float mira;
+// La foto lleva mipmaps (versiones reducidas) para que los detalles finos no titilen al girar. En la costura del 360 la
+// coordenada salta de 1 a 0 y la GPU elegiría la versión más chica (una línea borrosa): con GL_EXT_shader_texture_lod
+// se le pasa el gradiente sin ese salto. Sin la extensión se usa el filtrado normal.
+const FS_BODY = `varying vec2 s; uniform sampler2D a; uniform vec3 f, r, u; uniform vec2 t; uniform float mira;
 void main(){
   vec3 d = normalize(f + r * s.x * t.x + u * s.y * t.y);
   float az = atan(d.y, d.x), el = asin(clamp(d.z, -1., 1.));
-  vec2 uv = vec2(fract(.5 - (az - mira) / 6.2831853), .5 - el / 3.14159265);
-  gl_FragColor = texture2D(a, uv);
+  float x = .5 - (az - mira) / 6.2831853;
+  vec2 uv = vec2(fract(x), .5 - el / 3.14159265);
+  LEER
 }`;
+const FS_LOD = `#extension GL_EXT_shader_texture_lod : enable
+#extension GL_OES_standard_derivatives : enable
+precision highp float;
+${FS_BODY.replace('LEER', `float gx = dFdx(x), gy = dFdy(x);
+  gx -= floor(gx + .5); gy -= floor(gy + .5); // sin el salto de la costura
+  gl_FragColor = texture2DGradEXT(a, uv, vec2(gx, dFdx(uv.y)), vec2(gy, dFdy(uv.y)));`)}`;
+const FS_SIMPLE = `precision highp float;\n${FS_BODY.replace('LEER', 'gl_FragColor = texture2D(a, uv);')}`;
 // Límite de mirada: el pase realista ondula piso y techo cerca de los polos del 360; el borde de la pantalla no pasa de
 // 60° hacia arriba ni de 80° hacia abajo (como en el visor original)
 const LIM_ARRIBA = 60 * RAD, LIM_ABAJO = 80 * RAD;
@@ -36,9 +46,12 @@ export function openInterior(title, info) {
   const cv = box.querySelector('canvas'), svg = box.querySelector('.int-puntos'), et = box.querySelector('.int-etiqueta');
   const sub = box.querySelector('.int-sub');
 
+  document.body.classList.add('int-open'); // la órbita de fondo queda en pausa (main.js, orbital.js)
   const gl = cv.getContext('webgl', { antialias: true });
+  const LOD = !!(gl.getExtension('EXT_shader_texture_lod') && gl.getExtension('OES_standard_derivatives'));
+  const ANISO = gl.getExtension('EXT_texture_filter_anisotropic');
   const sh = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return o; };
-  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, LOD ? FS_LOD : FS_SIMPLE));
   gl.linkProgram(pr); gl.useProgram(pr);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -47,7 +60,9 @@ export function openInterior(title, info) {
   const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([30, 28, 24, 255]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (ANISO) gl.texParameterf(gl.TEXTURE_2D, ANISO.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ANISO.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(U('a'), 0);
 
   // fotos: decodificadas fuera del hilo principal; las de las tomas vecinas se traen por adelantado
@@ -68,7 +83,7 @@ export function openInterior(title, info) {
   function dibujar() {
     raf = requestAnimationFrame(dibujar);
     if (!sucio || !actual) return; sucio = false;
-    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio, 2);
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio, 1.5); // con mipmaps no hace falta más
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     gl.viewport(0, 0, cv.width, cv.height);
     const ty = Math.tan(fov * RAD / 2), tx = ty * w / h, e = ejes();
@@ -104,6 +119,7 @@ export function openInterior(title, info) {
     if (cerrado) return;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+    gl.generateMipmap(gl.TEXTURE_2D); // 4096 x 2048: potencia de 2
     // vista fija de entrada: se entre de donde se entre, la toma abre mirando a su enfoque principal y con campo amplio
     actual = t; az = (t.vista ?? t.mira) * RAD; el = -0.12; fov = 95;
     sub.textContent = t.nombre;
@@ -141,6 +157,7 @@ export function openInterior(title, info) {
   function close() {
     if (cerrado) return;
     cerrado = true;
+    document.body.classList.remove('int-open');
     cancelAnimationFrame(raf);
     removeEventListener('resize', onResize);
     removeEventListener('keydown', onKey);

@@ -92,6 +92,7 @@ function setMode() { // la barra lateral la llama al cambiar de sección: siempr
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.body.classList.contains('int-open')) return; // interior 360 abierto: la órbita queda tapada, en pausa
   if (orbital.tick(now) || now < busyUntil) orbital.render();
 }
 createShowcase({ setMode });
