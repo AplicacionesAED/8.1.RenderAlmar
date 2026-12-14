@@ -113,14 +113,17 @@ export function openInterior(title, info, opc = {}) {
     svg.querySelectorAll('.int-aro').forEach((g) => {
       const o = tomas.find((t) => t.id === g.dataset.id), m = (actual.marcas || {})[o.id] || o.p;
       const cx = m[0] - actual.p[0], cy = m[1] - actual.p[1], largo = Math.hypot(cx, cy) || 1;
-      const fx = cx / largo, fy = cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
+      // si la toma trae la dirección de la puerta (sacada del plano), la flecha apunta por donde se cruza la puerta;
+      // si no, desde la cámara hacia el punto
+      const dr = (actual.dirs || {})[o.id];
+      const fx = dr ? dr[0] : cx / largo, fy = dr ? dr[1] : cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
       const punto = (a, b) => pant([cx + rx * a + fx * b, cy + ry * a + fy * b, -1.70]); // a: costado, b: avance
       const z = cx * e.f[0] + cy * e.f[1] - 1.70 * e.f[2];
       // chevron grueso acostado en el piso, como en la referencia: banda ancha (~14 cm), extremos y punta
       // redondeados; así el trazo se ve en perspectiva y queda pintado en el piso
       // la flecha se corre hacia atrás unos 55 cm para que quede en el piso delante de la puerta (no encima del
       // vidrio o de la hoja): la punta apunta al vano pero el cuerpo se lee acostado en el piso
-      const atras = Math.min(0.55, largo * 0.5);
+      const atras = dr ? 0.1 : Math.min(0.55, largo * 0.5);
       const w2 = 0.5, a0 = -0.22 - atras, a1 = 0.32 - atras, t = 0.1;
       const chevron = () => {
         const e1 = [-w2, a0], vt = [0, a1], e2 = [w2, a0];
