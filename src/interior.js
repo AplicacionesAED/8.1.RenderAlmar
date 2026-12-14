@@ -175,10 +175,10 @@ export function openInterior(title, info, opc = {}) {
       hit.setAttribute('cx', ((bx0 + bx1) / 2).toFixed(1));
       hit.setAttribute('cy', ((by0 + by1) / 2).toFixed(1));
       hit.setAttribute('r', Math.max(26, Math.min(70, (bx1 - bx0) / 2 + 8)).toFixed(0));
-      // nombre: etiqueta derecha encima de la flecha, siempre legible y dentro de la pantalla (no pintado en el piso)
+      // nombre: pastilla estática justo debajo de la flecha (sin inclinar ni estirar), dentro de la pantalla
       if (et) {
         et.style.left = Math.max(70, Math.min(w - 70, (bx0 + bx1) / 2)).toFixed(0) + 'px';
-        et.style.top = Math.max(84, Math.min(h - 20, by0 - 10)).toFixed(0) + 'px';
+        et.style.top = Math.max(84, Math.min(h - 40, by1 + 8)).toFixed(0) + 'px';
       }
     });
   }
