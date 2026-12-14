@@ -87,9 +87,12 @@
   .int-x{top:14px;right:14px;width:42px;height:42px;color:#f4efe6;font-size:24px;line-height:1;cursor:pointer}
   .int-x:hover{background:#c9a36a;color:#1b1710}
   .int-puntos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  .int-aro{pointer-events:visiblePainted;cursor:pointer;fill:rgba(255,255,255,.001);stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 0 2px rgba(0,0,0,.45));transition:fill .2s,stroke-width .2s}
-  .int-aro:hover{fill:rgba(255,255,255,.16);stroke-width:3.2}
-  .int-etiqueta{position:absolute;transform:translate(-50%,-100%);background:rgba(24,22,19,.62);backdrop-filter:blur(6px);padding:3px 10px;border-radius:10px;font-size:12px;white-space:nowrap;pointer-events:none;display:none}
+  .int-aro{pointer-events:visiblePainted;cursor:pointer}
+  .int-flecha{fill:url(#int-flecha-g);stroke:#fff;stroke-width:1;stroke-linejoin:round;
+    filter:drop-shadow(-3px 9px 8px rgba(0,0,0,.32)) drop-shadow(0 2px 2px rgba(0,0,0,.3));transition:fill-opacity .15s}
+  .int-aro.on .int-flecha{fill-opacity:1;stroke-width:2}
+  .int-etiqueta{position:absolute;transform:translate(-50%,-100%);z-index:2;border:1px solid rgba(255,255,255,.14);background:rgba(24,22,19,.62);backdrop-filter:blur(6px);color:#f4efe6;font:600 13px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.02em;padding:6px 12px;border-radius:999px;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+  .int-etiqueta.on{background:#c9a36a;color:#1b1710;border-color:transparent}
   @keyframes spot-pulse{50%{box-shadow:0 0 0 8px rgba(255,255,255,.18),0 2px 10px rgba(0,0,0,.35)}}
   @media (max-width:640px){#list{display:none!important} #panel{left:16px;right:16px;width:auto;top:auto;bottom:70px}}
   /* --- Presentación: barra lateral flotante y secciones (src/showcase.js) --- */

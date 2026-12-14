@@ -31,6 +31,9 @@ const FS_SIMPLE = `precision highp float;\n${FS_BODY.replace('LEER', 'gl_FragCol
 // Límite de mirada: el pase realista ondula piso y techo cerca de los polos del 360; el borde de la pantalla no pasa de
 // 60° hacia arriba ni de 80° hacia abajo (como en el visor original)
 const LIM_ARRIBA = 60 * RAD, LIM_ABAJO = 80 * RAD;
+// Zoom corto y suave (pedido del usuario): el campo de visión solo varía entre ZOOM_MIN y ZOOM_MAX grados y se acerca poco
+// a poco a su destino; así no hay acercamientos ni alejamientos bruscos
+const ZOOM_MIN = 70, ZOOM_MAX = 100, FOV_ENTRADA = 95;
 
 export function openInterior(title, info) {
   const base = `/interiores/${info.apto}`;
@@ -38,12 +41,13 @@ export function openInterior(title, info) {
   box.className = 'int360';
   box.innerHTML = `
     <canvas></canvas>
-    <svg class="int-puntos"></svg>
-    <div class="int-etiqueta"></div>
+    <svg class="int-puntos"><defs><linearGradient id="int-flecha-g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".65" stop-color="#fbf8f0"/><stop offset="1" stop-color="#efe8da"/>
+    </linearGradient></defs></svg>
     <div class="int-cab int-panel"><b>${title}</b><span class="int-sub">cargando…</span></div>
     <button class="int-x int-panel" type="button" aria-label="Cerrar">×</button>`;
   document.body.appendChild(box);
-  const cv = box.querySelector('canvas'), svg = box.querySelector('.int-puntos'), et = box.querySelector('.int-etiqueta');
+  const cv = box.querySelector('canvas'), svg = box.querySelector('.int-puntos');
   const sub = box.querySelector('.int-sub');
 
   document.body.classList.add('int-open'); // la órbita de fondo queda en pausa (main.js, orbital.js)
@@ -72,7 +76,8 @@ export function openInterior(title, info) {
     return fotos.get(id);
   };
 
-  let tomas = [], actual = null, az = 0, el = -0.12, fov = 95, sucio = true, raf = 0, cerrado = false, yendo = false;
+  const teclas = new Set();
+  let tomas = [], actual = null, az = 0, el = -0.12, fov = FOV_ENTRADA, fovT = FOV_ENTRADA, sucio = true, raf = 0, cerrado = false, yendo = false;
   const ejes = () => {
     const f = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)], r = [Math.sin(az), -Math.cos(az), 0];
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
@@ -82,6 +87,12 @@ export function openInterior(title, info) {
 
   function dibujar() {
     raf = requestAnimationFrame(dibujar);
+    const ahora = performance.now(), dt = Math.min(0.05, (ahora - (dibujar.t ?? ahora)) / 1000); dibujar.t = ahora;
+    // teclas de flecha: miran alrededor (izquierda y derecha giran; arriba y abajo inclinan), a velocidad fija
+    const kx = (teclas.has('ArrowRight') ? 1 : 0) - (teclas.has('ArrowLeft') ? 1 : 0);
+    const ky = (teclas.has('ArrowDown') ? 1 : 0) - (teclas.has('ArrowUp') ? 1 : 0);
+    if (kx || ky) { az += kx * 50 * RAD * dt; el = limEl(el + ky * 35 * RAD * dt); sucio = true; }
+    if (Math.abs(fovT - fov) > 0.02) { fov += (fovT - fov) * Math.min(1, 12 * dt); el = limEl(el); sucio = true; } else if (fov !== fovT) { fov = fovT; sucio = true; }
     if (!sucio || !actual) return; sucio = false;
     const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio, 1.5); // con mipmaps no hace falta más
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -90,8 +101,9 @@ export function openInterior(title, info) {
     gl.uniform3fv(U('f'), e.f); gl.uniform3fv(U('r'), e.r); gl.uniform3fv(U('u'), e.u); gl.uniform2f(U('t'), tx, ty);
     gl.uniform1f(U('mira'), actual.mira * RAD);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    // puntos para caminar: un aro de 0,35 m sobre el piso (cámara a 1,70 m), en la puerta o vano por donde se pasa
-    // (marcas de la toma) o, si no hay, en la cámara de destino; proyectado con la misma cámara
+    // flechas para caminar: un chevron de ~0,5 m acostado en el piso (cámara a 1,70 m), en la puerta o vano por donde
+    // se pasa (marcas de la toma) o, si no hay, en la cámara de destino. Apunta desde la cámara hacia ese punto y se
+    // proyecta con la misma cámara, así que se ve pintado en el piso como en el visor de referencia
     const pant = (d) => {
       const z = d[0] * e.f[0] + d[1] * e.f[1] + d[2] * e.f[2]; if (z < 0.05) return null;
       const x = d[0] * e.r[0] + d[1] * e.r[1], y = d[0] * e.u[0] + d[1] * e.u[1] + d[2] * e.u[2];
@@ -99,14 +111,73 @@ export function openInterior(title, info) {
     };
     svg.querySelectorAll('.int-aro').forEach((g) => {
       const o = tomas.find((t) => t.id === g.dataset.id), m = (actual.marcas || {})[o.id] || o.p;
-      const cx = m[0] - actual.p[0], cy = m[1] - actual.p[1], pts = [];
-      for (let k = 0; k < 40; k++) { const a = k / 40 * 2 * Math.PI, q = pant([cx + 0.35 * Math.cos(a), cy + 0.35 * Math.sin(a), -1.70]); if (!q) { pts.length = 0; break; } pts.push(q); }
-      const ve = pts.length && pts.some((q) => q[0] > -50 && q[0] < w + 50 && q[1] > -50 && q[1] < h + 50);
-      g.style.display = ve ? '' : 'none';
-      if (ve) {
-        g.setAttribute('points', pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '));
-        g.dataset.x = Math.min(...pts.map((q) => q[0])) / 2 + Math.max(...pts.map((q) => q[0])) / 2;
-        g.dataset.y = Math.min(...pts.map((q) => q[1])) - 8;
+      const cx = m[0] - actual.p[0], cy = m[1] - actual.p[1], largo = Math.hypot(cx, cy) || 1;
+      const fx = cx / largo, fy = cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
+      const punto = (a, b) => pant([cx + rx * a + fx * b, cy + ry * a + fy * b, -1.70]); // a: costado, b: avance
+      const z = cx * e.f[0] + cy * e.f[1] - 1.70 * e.f[2];
+      // chevron grueso acostado en el piso, como en la referencia: banda ancha (~14 cm), extremos y punta
+      // redondeados; así el trazo se ve en perspectiva y queda pintado en el piso
+      // la flecha se corre hacia atrás unos 55 cm para que quede en el piso delante de la puerta (no encima del
+      // vidrio o de la hoja): la punta apunta al vano pero el cuerpo se lee acostado en el piso
+      const atras = Math.min(0.55, largo * 0.5);
+      const w2 = 0.5, a0 = -0.22 - atras, a1 = 0.32 - atras, t = 0.1;
+      const chevron = () => {
+        const e1 = [-w2, a0], vt = [0, a1], e2 = [w2, a0];
+        const d1 = [vt[0] - e1[0], vt[1] - e1[1]], l1 = Math.hypot(d1[0], d1[1]);
+        const d2 = [e2[0] - vt[0], e2[1] - vt[1]], l2 = Math.hypot(d2[0], d2[1]);
+        const n1 = [-d1[1] / l1, d1[0] / l1], n2 = [-d2[1] / l2, d2[0] / l2];
+        const mx = n1[0] + n2[0], my = n1[1] + n2[1], ml = Math.hypot(mx, my) || 1;
+        const mi = t / ((mx / ml) * n1[0] + (my / ml) * n1[1]); // inglete de la punta
+        const poly = [[e1[0] + n1[0] * t, e1[1] + n1[1] * t], [vt[0] + mx / ml * mi, vt[1] + my / ml * mi],
+                      [e2[0] + n2[0] * t, e2[1] + n2[1] * t], [e2[0] - n2[0] * t, e2[1] - n2[1] * t],
+                      [vt[0] - mx / ml * mi, vt[1] - my / ml * mi], [e1[0] - n1[0] * t, e1[1] - n1[1] * t]];
+        // esquinas redondeadas: cada vértice se cambia por un arco cuadrático muestreado sobre el piso
+        const R = 0.05, out = [];
+        for (let i = 0; i < poly.length; i++) {
+          const p = poly[i], a = poly[(i + poly.length - 1) % poly.length], b = poly[(i + 1) % poly.length];
+          const la = Math.hypot(a[0] - p[0], a[1] - p[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+          const ra = Math.min(R, la * 0.45) / la, rb = Math.min(R, lb * 0.45) / lb;
+          const A = [p[0] + (a[0] - p[0]) * ra, p[1] + (a[1] - p[1]) * ra];
+          const B = [p[0] + (b[0] - p[0]) * rb, p[1] + (b[1] - p[1]) * rb];
+          for (let j = 0; j <= 4; j++) {
+            const s = j / 4, u = 1 - s;
+            out.push([u * u * A[0] + 2 * u * s * p[0] + s * s * B[0], u * u * A[1] + 2 * u * s * p[1] + s * s * B[1]]);
+          }
+        }
+        return out;
+      };
+      let pts = chevron().map(([a, b]) => punto(a, b));
+      const ok = z > 0.5 && pts.every(Boolean);
+      const xs = ok ? pts.map((q) => q[0]) : [], ys = ok ? pts.map((q) => q[1]) : [];
+      const ve = ok && Math.max(...xs) > -60 && Math.min(...xs) < w + 60 && Math.max(...ys) > -60 && Math.min(...ys) < h + 60;
+      const et = box.querySelector(`.int-etiqueta[data-id="${g.dataset.id}"]`);
+      g.style.display = ve ? '' : 'none'; if (et) et.style.display = ve ? '' : 'none';
+      if (!ve) return;
+      // tamaño aparente acotado: ni diminuta al fondo ni gigante pegada a la cámara
+      const anchoPx = Math.max(...xs) - Math.min(...xs);
+      const k = anchoPx < 96 ? Math.min(2.6, 96 / anchoPx) : anchoPx > 220 ? Math.max(0.5, 220 / anchoPx) : 1;
+      if (k !== 1) {
+        pts = chevron().map(([a, b]) => punto(a * k, b * k));
+        if (pts.some((q) => !q)) { g.style.display = 'none'; return; }
+      }
+      // a ras del piso la flecha se aplasta en una raya: si queda baja en pantalla se alarga hacia adelante (no hacia los lados)
+      const alto = () => Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
+      if (alto() < 30) {
+        const kb = Math.min(3.2, 30 / Math.max(alto(), 4));
+        const p2 = chevron().map(([a, b]) => punto(a * k, b * k * kb));
+        if (p2.every(Boolean)) pts = p2;
+      }
+      const fl = g.querySelector('.int-flecha'), hit = g.querySelector('.int-hit');
+      fl.setAttribute('points', pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '));
+      const bx0 = Math.min(...pts.map((q) => q[0])), bx1 = Math.max(...pts.map((q) => q[0]));
+      const by0 = Math.min(...pts.map((q) => q[1])), by1 = Math.max(...pts.map((q) => q[1]));
+      hit.setAttribute('cx', ((bx0 + bx1) / 2).toFixed(1));
+      hit.setAttribute('cy', ((by0 + by1) / 2).toFixed(1));
+      hit.setAttribute('r', Math.max(26, Math.min(70, (bx1 - bx0) / 2 + 8)).toFixed(0));
+      // nombre: etiqueta derecha encima de la flecha, siempre legible y dentro de la pantalla (no pintado en el piso)
+      if (et) {
+        et.style.left = Math.max(70, Math.min(w - 70, (bx0 + bx1) / 2)).toFixed(0) + 'px';
+        et.style.top = Math.max(84, Math.min(h - 20, by0 - 10)).toFixed(0) + 'px';
       }
     });
   }
@@ -121,16 +192,30 @@ export function openInterior(title, info) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
     gl.generateMipmap(gl.TEXTURE_2D); // 4096 x 2048: potencia de 2
     // vista fija de entrada: se entre de donde se entre, la toma abre mirando a su enfoque principal y con campo amplio
-    actual = t; az = (t.vista ?? t.mira) * RAD; el = -0.12; fov = 95;
+    actual = t; az = (t.vista ?? t.mira) * RAD; el = -0.12; fov = fovT = FOV_ENTRADA;
     sub.textContent = t.nombre;
-    et.style.display = 'none';
-    svg.innerHTML = (t.saltos || []).filter((s) => tomas.some((x) => x.id === s)).map((s) => `<polygon class="int-aro" data-id="${s}"></polygon>`).join('');
-    svg.querySelectorAll('.int-aro').forEach((g) => {
-      const o = tomas.find((x) => x.id === g.dataset.id);
-      g.onclick = () => ir(o.id);
-      g.onmouseenter = () => { et.textContent = o.nombre; et.style.left = g.dataset.x + 'px'; et.style.top = g.dataset.y + 'px'; et.style.display = 'block'; };
-      g.onmouseleave = () => { et.style.display = 'none'; };
-    });
+    const NS = 'http://www.w3.org/2000/svg';
+    svg.querySelectorAll('.int-aro').forEach((x) => x.remove()); // los <defs> del degradado se conservan
+    box.querySelectorAll('.int-etiqueta').forEach((x) => x.remove());
+    for (const id of (t.saltos || []).filter((s) => tomas.some((x) => x.id === s))) {
+      const o = tomas.find((x) => x.id === id);
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'int-aro'); g.dataset.id = id;
+      g.setAttribute('role', 'button'); g.setAttribute('aria-label', 'Ir a ' + o.nombre);
+      const hit = document.createElementNS(NS, 'circle'); // zona de clic
+      hit.setAttribute('class', 'int-hit'); hit.setAttribute('r', '34'); hit.setAttribute('fill', 'transparent');
+      const fl = document.createElementNS(NS, 'polygon'); // el chevron, una banda acostada en el piso
+      fl.setAttribute('class', 'int-flecha');
+      g.append(hit, fl);
+      const et = document.createElement('button'); // nombre del destino
+      et.type = 'button'; et.className = 'int-etiqueta'; et.dataset.id = id; et.textContent = o.nombre;
+      const luz = (on) => { g.classList.toggle('on', on); et.classList.toggle('on', on); };
+      g.onmouseenter = et.onmouseenter = () => luz(true);
+      g.onmouseleave = et.onmouseleave = () => luz(false);
+      g.onclick = et.onclick = () => ir(o.id);
+      box.append(et);
+      svg.append(g);
+    }
     sucio = true; cv.style.opacity = 1; yendo = false;
     for (const s of t.saltos || []) if (tomas.some((x) => x.id === s)) foto(s); // vecinas por adelantado
   }
@@ -147,11 +232,18 @@ export function openInterior(title, info) {
   const soltar = () => { arr = null; };
   cv.addEventListener('pointerup', soltar);
   cv.addEventListener('pointercancel', soltar);
-  cv.addEventListener('wheel', (e) => { fov = Math.max(35, Math.min(100, fov + e.deltaY * 0.04)); el = limEl(el); sucio = true; e.preventDefault(); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { fovT = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, fovT + Math.max(-4, Math.min(4, e.deltaY * 0.02)))); sucio = true; e.preventDefault(); }, { passive: false });
   const onResize = () => { sucio = true; };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+    else if (e.key.startsWith('Arrow')) { teclas.add(e.key); e.preventDefault(); e.stopPropagation(); }
+  };
+  const onKeyUp = (e) => teclas.delete(e.key);
+  const onBlur = () => teclas.clear();
   addEventListener('resize', onResize);
-  addEventListener('keydown', onKey);
+  addEventListener('keydown', onKey, true); // en captura: la órbita de atrás no debe girar con las flechas
+  addEventListener('keyup', onKeyUp);
+  addEventListener('blur', onBlur);
   box.querySelector('.int-x').onclick = close;
 
   function close() {
@@ -160,7 +252,9 @@ export function openInterior(title, info) {
     document.body.classList.remove('int-open');
     cancelAnimationFrame(raf);
     removeEventListener('resize', onResize);
-    removeEventListener('keydown', onKey);
+    removeEventListener('keydown', onKey, true);
+    removeEventListener('keyup', onKeyUp);
+    removeEventListener('blur', onBlur);
     fotos.forEach((p) => p.then((b) => b.close()).catch(() => {}));
     gl.deleteTexture(tex); gl.deleteBuffer(buf); gl.deleteProgram(pr);
     gl.getExtension('WEBGL_lose_context')?.loseContext();

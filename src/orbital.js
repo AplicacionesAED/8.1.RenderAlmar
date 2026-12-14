@@ -246,7 +246,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   });
   addEventListener('pointerup', () => { if (dragX !== null) { dragX = null; target = Math.round(target); } });
   addEventListener('keydown', (e) => {
-    if (!state.active || fixed() || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
+    if (!state.active || fixed() || document.body.classList.contains('int-open') || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight')) return;
     e.preventDefault();
     if (e.repeat) return;
     hideHint();
