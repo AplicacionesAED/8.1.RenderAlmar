@@ -22,7 +22,7 @@ camera.layers.enable(1); // capa 1: prismas de apartamentos
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const load = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
-const PARTS = ['walls', 'slabs', 'doors', 'windows', 'rails', 'members', 'stairs'];
+const PARTS = ['walls', 'slabs', 'doors', 'windows', 'members', 'stairs'];
 const tower = async (base) => {
   const g = new THREE.Group();
   (await Promise.all(PARTS.map((p) => load(`${base}/${p}.glb`)))).forEach((x) => g.add(x.scene));

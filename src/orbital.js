@@ -36,6 +36,24 @@ const POIS = [{ el: 'poi-club', p: [-136.87, 2.3, -434.04] }];
 const INICIO = 267;
 const fixed = () => document.body.classList.contains('sec-inicio');
 
+// Disponibilidad: el giro queda centrado en el proyecto. El material de dron no está centrado (el proyecto se mueve entre
+// el 37 % y el 67 % del ancho según el ángulo), así que en vez de volver a renderizar se recorta y reencuadra aquí: de cada
+// fotograma se muestra un rectángulo de RECORTE (fracción del ancho y del alto, misma proporción que la foto) centrado
+// en CENTRO, sin salirse de la imagen. La cámara 3D usa el mismo rectángulo (setViewOffset). Inicio queda sin recorte.
+const CENTRO = [-15.36, 55.77, -22.14]; // punto medio entre las dos torres (coordenadas de la escena)
+const RECORTE = 0.8;                    // fracción visible; 0.8 = zoom 1,25x
+const centered = () => document.body.classList.contains('sec-disponibilidad');
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// origen del recorte (fracción de la imagen) para cada fotograma: CENTRO proyectado con la pose calibrada
+const CROP = FRAMES.map((a) => {
+  const { p, q } = DRON.poses[a];
+  const c = new THREE.Vector3(CENTRO[0] - p[0], CENTRO[1] - p[1], CENTRO[2] - p[2])
+    .applyQuaternion(new THREE.Quaternion().fromArray(q).conjugate());
+  const u = 0.5 + (DRON.fx * c.x) / -c.z / DRON.width, v = 0.5 - (DRON.fy * c.y) / -c.z / DRON.height;
+  const h = RECORTE / 2;
+  return { x0: clamp(u, h, 1 - h) - h, y0: clamp(v, h, 1 - h) - h };
+});
+
 const wrap = (a) => ((a % 360) + 360) % 360;
 const gap = (f, a) => Math.abs(((f - a + 540) % 360) - 180); // distancia angular
 // posición continua en la lista de fotos (índice con fracción) para un ángulo; el hueco 138°-150° cuenta como un paso
@@ -64,92 +82,130 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     ? new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.35, depthWrite: true })
     : new THREE.MeshBasicMaterial({ colorWrite: false });
 
-  // --- Fotos: blobs de movimiento (todas), mapas de bits decodificados (las cercanas) y la de reposo de la toma actual
-  const blobs = new Map(), bitmaps = new Map(), decoding = new Set();
-  const hdBlobs = new Map(); let hd = null; // hd = { i, bmp, t0 }
+  // --- Fotos (13-dic-2026: calidad también al girar). Cada toma tiene la foto liviana (movimiento) y la de reposo (HD).
+  // Las livianas se descargan todas al entrar; en escritorio, después se descargan también todas las HD en segundo plano
+  // (las más cercanas al ángulo primero), y cada toma se muestra con la mejor que haya, también durante el giro.
+  // Cada mapa de bits se decodifica ya recortado y al tamaño del lienzo (no al de la foto): menos memoria y la imagen
+  // escalada una sola vez con calidad alta. Cuántas tomas se tienen listas alrededor del ángulo depende de esa memoria.
+  const blobs = new Map(), hdBlobs = new Map(), bitmaps = new Map(), decoding = new Set(); // bitmaps: i → { bmp, hd, key, id }
+  const FULL_HD = !LOW_MEM;  // celulares y poca memoria: solo la HD de la toma detenida (las 8 últimas)
+  const BUDGET = (LOW_MEM ? 120 : 320) * 1e6; // bytes para mapas de bits decodificados
+  const PARALLEL = 4;        // decodificaciones a la vez
   let pos = slot(state.want);  // posición mostrada (índice con fracción)
   let target = pos;            // posición pedida
-  let moving = false, lastMove = 0, drawn = '', cleared = false;
+  let moving = false, lastMove = 0, drawn = '', cleared = false, bmpId = 0;
+  const viewKey = () => `${centered() ? 'c' : '-'}|${view.width}`; // los mapas de bits de otro recorte o tamaño no sirven
+  const keep = () => Math.max(12, Math.min(TIER.keep, Math.floor(BUDGET / (view.width * view.height * 4))));
+  const ring = (a, b) => { const d = Math.abs(a - b) % N; return Math.min(d, N - d); };
 
   function fetchBlob(u) { return fetch(u).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))); }
   function preload() {
     if (state.started) return;
     state.started = true;
     const c = Math.round(slot(state.want));
-    const order = [...Array(N).keys()].sort((a, b) => Math.min(Math.abs(a - c), N - Math.abs(a - c)) - Math.min(Math.abs(b - c), N - Math.abs(b - c)));
-    let next = 0;
-    const worker = () => { // 6 descargas en paralelo, las más cercanas primero
-      if (next >= order.length) return;
+    const order = [...Array(N).keys()].sort((a, b) => ring(a, c) - ring(b, c));
+    let next = 0, running = 6;
+    const worker = () => { // 6 descargas en paralelo, las más cercanas primero; al terminar, las HD
+      if (next >= order.length) { if (--running === 0) preloadHd(); return; }
       const i = order[next++];
       fetchBlob(url(TIER.m, FRAMES[i])).then((b) => { blobs.set(i, b); state.loaded.add(FRAMES[i]); want(); }).catch(() => {}).finally(worker);
     };
     for (let k = 0; k < 6; k++) worker();
   }
-  // mantiene decodificadas las fotos alrededor de la posición (más hacia donde se gira) y libera las lejanas
+  // todas las HD en segundo plano (solo escritorio), siempre la más cercana a donde se está mirando
+  const hdAsked = new Set();
+  function preloadHd() {
+    if (!FULL_HD) return;
+    const worker = () => {
+      const c = ((Math.round(target) % N) + N) % N;
+      let i = -1;
+      for (let j = 0; j < N; j++) if (!hdAsked.has(j) && (i < 0 || ring(j, c) < ring(i, c))) i = j;
+      if (i < 0) return;
+      hdAsked.add(i);
+      fetchBlob(url(TIER.hd, FRAMES[i])).then((b) => { hdBlobs.set(i, b); want(); }).catch(() => {}).finally(worker);
+    };
+    for (let k = 0; k < 3; k++) worker();
+  }
+  // decodifica la mejor foto de una toma, recortada (Disponibilidad) y al tamaño del lienzo
+  function decode(i) {
+    const isHd = hdBlobs.has(i), key = viewKey(), crop = centered() ? CROP[i] : null;
+    decoding.add(i);
+    createImageBitmap(isHd ? hdBlobs.get(i) : blobs.get(i)).then((full) => {
+      const fw = full.width, fh = full.height;
+      const sx = crop ? crop.x0 * fw : 0, sy = crop ? crop.y0 * fh : 0, sw = crop ? RECORTE * fw : fw, sh = crop ? RECORTE * fh : fh;
+      const rw = Math.min(view.width, Math.round(sw)), rh = Math.round((rw * sh) / sw); // nunca más grande que el original
+      return createImageBitmap(full, sx, sy, sw, sh, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' }).finally(() => full.close());
+    }).then((bmp) => {
+      if (key !== viewKey()) { bmp.close(); return; }
+      bitmaps.get(i)?.bmp.close();
+      bitmaps.set(i, { bmp, hd: isHd, key, id: ++bmpId });
+      invalidate();
+    }).catch(() => {}).finally(() => { decoding.delete(i); want(); });
+  }
+  // mantiene listas las tomas alrededor de la posición (más hacia donde se gira), mejora a HD las que ya la tienen y
+  // libera las lejanas
   function want() {
-    const c = Math.round(target), dir = Math.sign(target - pos) || 1, half = TIER.keep >> 1;
+    const K = keep(), c = Math.round(target), dir = Math.sign(target - pos) || 1, half = K >> 1, key = viewKey();
     const need = [];
     for (let k = 0; k <= half + 4; k++) for (const s of k ? [c + dir * k, c - dir * k] : [c]) {
       const i = ((s % N) + N) % N;
       if (!need.includes(i) && (k <= half || Math.sign(s - c) === dir)) need.push(i);
     }
-    for (const i of need.slice(0, TIER.keep)) {
-      if (bitmaps.has(i) || decoding.has(i) || !blobs.has(i)) continue;
-      decoding.add(i);
-      createImageBitmap(blobs.get(i)).then((b) => { bitmaps.set(i, b); invalidate(); }).catch(() => {}).finally(() => decoding.delete(i));
+    for (const i of need.slice(0, K)) {
+      if (decoding.size >= PARALLEL) break;
+      if (decoding.has(i) || (!blobs.has(i) && !hdBlobs.has(i))) continue;
+      const b = bitmaps.get(i);
+      if (!b || b.key !== key || (!b.hd && hdBlobs.has(i))) decode(i);
     }
-    const keepSet = new Set(need.slice(0, TIER.keep + 6));
-    for (const [i, b] of bitmaps) if (!keepSet.has(i)) { b.close(); bitmaps.delete(i); }
+    const keepSet = new Set(need.slice(0, K + 6));
+    for (const [i, b] of bitmaps) if (!keepSet.has(i)) { b.bmp.close(); bitmaps.delete(i); }
   }
-  // foto de reposo (máxima calidad) para la toma actual; se funde encima en 200 ms
-  let hdAsk = -1;
+  // HD de la toma detenida, si aún no está (al entrar, o en celulares, que no descargan todas)
   function askHd(i) {
-    if (hdAsk === i || (hd && hd.i === i)) return;
-    hdAsk = i;
-    const go = (b) => createImageBitmap(b).then((bmp) => {
-      if (hdAsk !== i || moving) { bmp.close(); return; }
-      hd?.bmp.close();
-      hd = { i, bmp, t0: performance.now() }; invalidate();
-    });
-    if (hdBlobs.has(i)) { go(hdBlobs.get(i)); return; }
+    if (hdBlobs.has(i) || hdAsked.has(i)) return;
+    hdAsked.add(i);
     fetchBlob(url(TIER.hd, FRAMES[i])).then((b) => {
       hdBlobs.set(i, b);
-      if (hdBlobs.size > 8) hdBlobs.delete(hdBlobs.keys().next().value); // las 8 últimas en memoria
-      go(b);
-    }).catch(() => {});
+      if (!FULL_HD && hdBlobs.size > 8) { const old = hdBlobs.keys().next().value; hdBlobs.delete(old); hdAsked.delete(old); } // las 8 últimas
+      want();
+    }).catch(() => hdAsked.delete(i));
   }
 
-  // --- Cámara: la de la foto que se ve
-  function setCamera(i) {
+  // --- Cámara: la de la foto que se ve, con el mismo recorte que la foto (o sin recorte)
+  function setCamera(i, crop) {
     const { p, q } = DRON.poses[FRAMES[i]];
     camera.position.fromArray(p);
     camera.up.set(0, 1, 0);
     camera.quaternion.fromArray(q);
+    if (crop) {
+      const W = DRON.width, H = DRON.height;
+      camera.setViewOffset(W, H, crop.x0 * W, crop.y0 * H, RECORTE * W, RECORTE * H);
+      camera.aspect = PROJ_ASPECT; // setViewOffset pone aspect = W/H; la proyección calibrada (fx ≠ fy) usa PROJ_ASPECT
+      camera.updateProjectionMatrix();
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     // al día de inmediato: el cartel del club y la selección de apartamentos (rayo del mouse) usan esta matriz, y three.js
     // solo la actualiza sola al dibujar la escena 3D, que sin prismas a la vista no se dibuja
     camera.updateMatrixWorld();
   }
-  // el bitmap disponible más cercano a una posición (si la exacta aún no está decodificada)
+  // la toma lista más cercana a una posición (si la exacta aún no está decodificada)
+  const ready = (j) => bitmaps.get(j)?.key === viewKey();
   function nearestReady(i) {
-    for (let k = 0; k < N / 2; k++) for (const s of [i + k, i - k]) { const j = ((s % N) + N) % N; if (bitmaps.has(j)) return j; }
+    for (let k = 0; k < N / 2; k++) for (const s of [i + k, i - k]) { const j = ((s % N) + N) % N; if (ready(j)) return j; }
     return -1;
   }
 
   // Pinta la foto en el lienzo y deja la cámara lista. Una sola foto por cuadro, con su cámara exacta: así los prismas y
   // los puntos de interés quedan clavados al terreno. Devuelve true si hubo cambio (hay que redibujar la escena 3D).
-  function paint(now) {
+  function paint() {
     let i = ((Math.round(pos) % N) + N) % N;
-    if (!bitmaps.has(i)) { i = nearestReady(i); if (i < 0) return false; }
-    const hdOn = hd && hd.i === i && !moving;
-    const fade = hdOn ? Math.min(1, (now - hd.t0) / 200) : 0;
-    const key = `${i}|${hdOn ? fade.toFixed(2) : '-'}|${view.width}`;
+    if (!ready(i)) { i = nearestReady(i); if (i < 0) return false; }
+    const b = bitmaps.get(i), key = `${i}|${b.id}`;
     if (key === drawn) return false;
     drawn = key;
-    const W = view.width, H = view.height;
-    ctx.globalAlpha = 1;
-    ctx.drawImage(bitmaps.get(i), 0, 0, W, H);
-    if (hdOn) { ctx.globalAlpha = fade; ctx.drawImage(hd.bmp, 0, 0, W, H); ctx.globalAlpha = 1; } // misma toma, más nítida
-    setCamera(i);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(b.bmp, 0, 0, view.width, view.height); // ya viene recortada (Disponibilidad) y casi a este tamaño
+    setCamera(i, centered() ? CROP[i] : null);
     state.angle = FRAMES[i];
     info.textContent = `${FRAMES[i]}° · arrastra o usa ← →` + (state.loaded.size < N ? ` · cargando ${state.loaded.size}/${N}` : '');
     return true;
@@ -167,7 +223,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     if (moving) lastMove = now;
     if (pos !== before) { want(); state.want = angleOf(target); }
     if (!moving && now - lastMove > 90 && state.loaded.size) askHd(((Math.round(pos) % N) + N) % N);
-    return paint(now) || (hd && now - hd.t0 < 220);
+    return paint();
   }
 
   // aviso de giro (#spin-hint): se muestra al entrar y se oculta al primer giro o a los 6 s
@@ -201,7 +257,11 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   addEventListener('blur', () => { keyDir = 0; target = Math.round(target); });
   function jumpTo(a) { target = pos = Math.round(slot(a)); drawn = ''; want(); invalidate(); }
   // al volver a Inicio con la órbita ya abierta, regresa a su toma fija
-  addEventListener('almar:seccion', () => { if (state.active && fixed()) jumpTo(INICIO); });
+  // al cambiar de sección se vuelve a pintar: el recorte de Disponibilidad entra o sale
+  addEventListener('almar:seccion', () => {
+    if (!state.active) return;
+    if (fixed()) jumpTo(INICIO); else { drawn = ''; want(); invalidate(); }
+  });
 
   // la foto y el lienzo 3D comparten un rectángulo con la proporción del fotograma que cubre toda la ventana (sin barras;
   // se recortan los bordes que sobran), para que coincidan píxel a píxel
@@ -211,7 +271,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     Object.assign(canvas.style, { inset: 'auto', ...box });
     Object.assign(view.style, box);
     const px = Math.min(Math.round(w * Math.min(devicePixelRatio, 2)), TIER.hd === 'hd2880' ? 2880 : 1920);
-    if (view.width !== px) { view.width = px; view.height = Math.round(px / ASPECT); drawn = ''; }
+    if (view.width !== px) { view.width = px; view.height = Math.round(px / ASPECT); drawn = ''; want(); }
     renderer.setSize(w, h, false);
     camera.aspect = PROJ_ASPECT;
     camera.fov = FOV;
@@ -243,13 +303,14 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
       state.active = false;
       document.body.classList.remove('real');
       canvas.style.cssText = '';
+      camera.clearViewOffset();
       onLeave?.();
     },
     // pasada 1: IFC como máscara de profundidad (transparente); pasada 2: solo los prismas (capa 1) sobre esa profundidad.
     // Sin prismas a la vista no se dibuja nada (solo se limpia una vez): la foto ya es toda la imagen.
     render() {
       placePois();
-      const any = units?.anyVisible() ?? true;
+      const any = params.has('calib') || (units?.anyVisible() ?? true); // con ?calib la máscara se ve siempre
       if (!any && cleared) return;
       cleared = !any;
       renderer.setClearColor(0x000000, 0);
