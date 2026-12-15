@@ -110,6 +110,7 @@ export function openInterior(title, info, opc = {}) {
       const x = d[0] * e.r[0] + d[1] * e.r[1], y = d[0] * e.u[0] + d[1] * e.u[1] + d[2] * e.u[2];
       return [(x / z / tx + 1) / 2 * w, (1 - y / z / ty) / 2 * h];
     };
+    let cerca = null, dCerca = 1e9;
     svg.querySelectorAll('.int-aro').forEach((g) => {
       const o = tomas.find((t) => t.id === g.dataset.id), m = (actual.marcas || {})[o.id] || o.p;
       const cx = m[0] - actual.p[0], cy = m[1] - actual.p[1], largo = Math.hypot(cx, cy) || 1;
@@ -124,7 +125,7 @@ export function openInterior(title, info, opc = {}) {
       // la flecha se corre hacia atrás unos 55 cm para que quede en el piso delante de la puerta (no encima del
       // vidrio o de la hoja): la punta apunta al vano pero el cuerpo se lee acostado en el piso
       const atras = dr ? 0.1 : Math.min(0.55, largo * 0.5);
-      const w2 = 0.5, a0 = -0.22 - atras, a1 = 0.32 - atras, t = 0.1;
+      const w2 = 0.45, a0 = -0.2 - atras, a1 = 0.28 - atras, t = 0.07;
       const chevron = () => {
         const e1 = [-w2, a0], vt = [0, a1], e2 = [w2, a0];
         const d1 = [vt[0] - e1[0], vt[1] - e1[1]], l1 = Math.hypot(d1[0], d1[1]);
@@ -136,7 +137,7 @@ export function openInterior(title, info, opc = {}) {
                       [e2[0] + n2[0] * t, e2[1] + n2[1] * t], [e2[0] - n2[0] * t, e2[1] - n2[1] * t],
                       [vt[0] - mx / ml * mi, vt[1] - my / ml * mi], [e1[0] - n1[0] * t, e1[1] - n1[1] * t]];
         // esquinas redondeadas: cada vértice se cambia por un arco cuadrático muestreado sobre el piso
-        const R = 0.05, out = [];
+        const R = 0.04, out = [];
         for (let i = 0; i < poly.length; i++) {
           const p = poly[i], a = poly[(i + poly.length - 1) % poly.length], b = poly[(i + 1) % poly.length];
           const la = Math.hypot(a[0] - p[0], a[1] - p[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
@@ -157,17 +158,20 @@ export function openInterior(title, info, opc = {}) {
       const et = box.querySelector(`.int-etiqueta[data-id="${g.dataset.id}"]`);
       g.style.display = ve ? '' : 'none'; if (et) et.style.display = ve ? '' : 'none';
       if (!ve) return;
+      // las lejanas (más de ~4 m) se atenúan hasta la mitad
+      const op = Math.max(0.5, Math.min(1, 1 - (z - 4) / 8)).toFixed(2);
+      g.style.opacity = op; if (et) et.style.setProperty('--d', op);
       // tamaño aparente acotado: ni diminuta al fondo ni gigante pegada a la cámara
       const anchoPx = Math.max(...xs) - Math.min(...xs);
-      const k = anchoPx < 58 ? Math.min(2.6, 58 / anchoPx) : anchoPx > 120 ? Math.max(0.4, 120 / anchoPx) : 1;
+      const k = anchoPx < 36 ? Math.min(2.6, 36 / anchoPx) : anchoPx > 70 ? Math.max(0.3, 70 / anchoPx) : 1;
       if (k !== 1) {
         pts = chevron().map(([a, b]) => punto(a * k, b * k));
         if (pts.some((q) => !q)) { g.style.display = 'none'; return; }
       }
       // a ras del piso la flecha se aplasta en una raya: si queda baja en pantalla se alarga hacia adelante (no hacia los lados)
       const alto = () => Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
-      if (alto() < 20) {
-        const kb = Math.min(3.2, 20 / Math.max(alto(), 4));
+      if (alto() < 14) {
+        const kb = Math.min(3.2, 14 / Math.max(alto(), 4));
         const p2 = chevron().map(([a, b]) => punto(a * k, b * k * kb));
         if (p2.every(Boolean)) pts = p2;
       }
@@ -177,15 +181,18 @@ export function openInterior(title, info, opc = {}) {
       const by0 = Math.min(...pts.map((q) => q[1])), by1 = Math.max(...pts.map((q) => q[1]));
       hit.setAttribute('cx', ((bx0 + bx1) / 2).toFixed(1));
       hit.setAttribute('cy', ((by0 + by1) / 2).toFixed(1));
-      hit.setAttribute('r', Math.max(22, Math.min(44, (bx1 - bx0) / 2 + 8)).toFixed(0));
+      hit.setAttribute('r', Math.max(18, Math.min(34, (bx1 - bx0) / 2 + 8)).toFixed(0));
       // nombre: texto estático a distancia fija bajo el centro de la flecha (no depende del ángulo ni de la altura de la flecha), dentro de la pantalla
       if (et) {
         const mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2 + 30;
         // sin pegarlo al borde: si la flecha sale de pantalla, el nombre se oculta con ella
         et.style.visibility = mx < 50 || mx > w - 50 || my < 70 || my > h - 24 ? 'hidden' : '';
         et.style.left = mx.toFixed(0) + 'px'; et.style.top = my.toFixed(0) + 'px';
+        const dc = Math.hypot(mx - w / 2, my - h / 2);
+        if (et.style.visibility !== 'hidden' && dc < dCerca) { dCerca = dc; cerca = et; }
       }
     });
+    box.querySelectorAll('.int-etiqueta').forEach((x) => x.classList.toggle('cerca', x === cerca));
   }
 
   async function ir(id) {
