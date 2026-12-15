@@ -114,15 +114,19 @@ export function openInterior(title, info, opc = {}) {
       const cx = m[0] - actual.p[0], cy = m[1] - actual.p[1], largo = Math.hypot(cx, cy) || 1;
       // si la toma trae la dirección de la puerta (sacada del plano), la flecha apunta por donde se cruza la puerta;
       // si no, desde la cámara hacia el punto
-      const dr = largo < 3.2 ? (actual.dirs || {})[o.id] : null; // de cerca, por la puerta; de lejos, hacia adelante
+      // puerta cerca (hasta 2,6 m): la flecha va en la puerta y la cruza; lejos: va en el piso a 2,2 m de la cámara,
+      // sobre la recta hacia la puerta (el primer tramo de la ruta del plano), así no se aplasta ni queda tras un muro
+      const lejos = largo > 2.6;
+      const bx = lejos ? cx / largo * 2.2 : cx, by = lejos ? cy / largo * 2.2 : cy;
+      const dr = lejos ? null : (actual.dirs || {})[o.id];
       const fx = dr ? dr[0] : cx / largo, fy = dr ? dr[1] : cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
-      const punto = (a, b) => pant([cx + rx * a + fx * b, cy + ry * a + fy * b, -1.70]); // a: costado, b: avance
-      const z = cx * e.f[0] + cy * e.f[1] - 1.70 * e.f[2];
+      const punto = (a, b) => pant([bx + rx * a + fx * b, by + ry * a + fy * b, -1.70]); // a: costado, b: avance
+      const z = bx * e.f[0] + by * e.f[1] - 1.70 * e.f[2];
       // chevron grueso acostado en el piso, como en la referencia: banda ancha (~14 cm), extremos y punta
       // redondeados; así el trazo se ve en perspectiva y queda pintado en el piso
       // la flecha se corre hacia atrás unos 55 cm para que quede en el piso delante de la puerta (no encima del
       // vidrio o de la hoja): la punta apunta al vano pero el cuerpo se lee acostado en el piso
-      const atras = dr ? 0.1 : Math.min(0.55, largo * 0.5);
+      const atras = lejos ? 0 : dr ? 0.1 : Math.min(0.55, largo * 0.5);
       const w2 = 0.45, a0 = -0.2 - atras, a1 = 0.28 - atras, t = 0.07;
       const chevron = () => {
         const e1 = [-w2, a0], vt = [0, a1], e2 = [w2, a0];
@@ -150,7 +154,7 @@ export function openInterior(title, info, opc = {}) {
         return out;
       };
       let pts = chevron().map(([a, b]) => punto(a, b));
-      const ok = z > 0.5 && pts.every(Boolean);
+      const ok = z > 0.3 && pts.every(Boolean);
       const xs = ok ? pts.map((q) => q[0]) : [], ys = ok ? pts.map((q) => q[1]) : [];
       const ve = ok && Math.max(...xs) > -60 && Math.min(...xs) < w + 60 && Math.max(...ys) > -60 && Math.min(...ys) < h + 60;
       const et = box.querySelector(`.int-etiqueta[data-id="${g.dataset.id}"]`);
@@ -170,23 +174,22 @@ export function openInterior(title, info, opc = {}) {
         const p2 = chevron().map(([a, b]) => punto(a * k, b * k * kb));
         if (p2.every(Boolean)) pts = p2;
       }
-      items.push({ g, et, pts });
+      items.push({ g, et, pts, largo });
     });
-    // si varias flechas caen casi en el mismo punto de la pantalla (puertas del mismo pasillo vistas de frente) se
-    // abren en abanico lateral para que no se pisen
+    // varias flechas casi en el mismo punto (destinos que salen por el mismo pasillo): se dibuja una sola, la del
+    // destino más cercano, y los nombres de todos se apilan debajo, cada uno clicable
     const cx0 = (q) => (Math.min(...q.pts.map((p) => p[0])) + Math.max(...q.pts.map((p) => p[0]))) / 2;
     const cy0 = (q) => (Math.min(...q.pts.map((p) => p[1])) + Math.max(...q.pts.map((p) => p[1]))) / 2;
-    items.sort((p, q) => cx0(p) - cx0(q));
-    const SEP = 64;
-    for (let i = 1; i < items.length; i++) {
-      const p = items[i - 1], q = items[i];
-      if (Math.abs(cy0(p) - cy0(q)) < 40 && cx0(q) - cx0(p) < SEP) {
-        const mv = (SEP - (cx0(q) - cx0(p))) / 2;
-        p.pts = p.pts.map(([x, y]) => [x - mv, y]); q.pts = q.pts.map(([x, y]) => [x + mv, y]);
-        for (let j = i - 2; j >= 0; j--) { if (cx0(items[j + 1]) - cx0(items[j]) < SEP) items[j].pts = items[j].pts.map(([x, y]) => [x - mv, y]); else break; }
-      }
+    items.sort((p, q) => p.largo - q.largo);
+    const grupos = [];
+    for (const it of items) {
+      const gr = grupos.find((x) => Math.abs(cx0(x[0]) - cx0(it)) < 70 && Math.abs(cy0(x[0]) - cy0(it)) < 45);
+      if (gr) gr.push(it); else grupos.push([it]);
     }
-    for (const { g, et, pts } of items) {
+    for (const gr of grupos) {
+      const { g, et, pts } = gr[0];
+      g._grupo = gr.map((x) => x.et).filter(Boolean);
+      for (const x of gr.slice(1)) { x.g.style.display = 'none'; x.g._grupo = null; }
       const fl = g.querySelector('.int-flecha'), hit = g.querySelector('.int-hit');
       fl.setAttribute('points', pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '));
       const bx0 = Math.min(...pts.map((q) => q[0])), bx1 = Math.max(...pts.map((q) => q[0]));
@@ -199,12 +202,16 @@ export function openInterior(title, info, opc = {}) {
         const mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2 + 30;
         // sin pegarlo al borde: si la flecha sale de pantalla, el nombre se oculta con ella
         et.style.visibility = mx < 50 || mx > w - 50 || my < 70 || my > h - 24 ? 'hidden' : '';
-        et.style.left = mx.toFixed(0) + 'px'; et.style.top = my.toFixed(0) + 'px';
+        gr.forEach((x, i) => {
+          if (!x.et) return;
+          x.et.style.visibility = et.style.visibility; x.et.style.display = '';
+          x.et.style.left = mx.toFixed(0) + 'px'; x.et.style.top = (my + i * 20).toFixed(0) + 'px';
+        });
         const dc = Math.hypot(mx - w / 2, my - h / 2);
-        if (et.style.visibility !== 'hidden' && dc < dCerca) { dCerca = dc; cerca = et; }
+        if (et.style.visibility !== 'hidden' && dc < dCerca) { dCerca = dc; cerca = g._grupo; }
       }
     }
-    box.querySelectorAll('.int-etiqueta').forEach((x) => x.classList.toggle('cerca', x === cerca));
+    box.querySelectorAll('.int-etiqueta').forEach((x) => x.classList.toggle('cerca', !!cerca && cerca.includes(x)));
   }
 
   async function ir(id) {
@@ -234,7 +241,12 @@ export function openInterior(title, info, opc = {}) {
       g.append(hit, fl);
       const et = document.createElement('button'); // nombre del destino
       et.type = 'button'; et.className = 'int-etiqueta'; et.dataset.id = id; et.textContent = o.nombre;
-      const luz = (on) => { g.classList.toggle('on', on); et.classList.toggle('on', on); };
+      let apaga = 0; // el apagado espera un poco para poder pasar de la flecha a los nombres de abajo sin que se oculten
+      const luz = (on) => {
+        clearTimeout(apaga);
+        const pon = (v) => { g.classList.toggle('on', v); (g._grupo || [et]).forEach((x) => x.classList.toggle('on', v)); };
+        if (on) pon(true); else apaga = setTimeout(() => pon(false), 350);
+      };
       g.onmouseenter = et.onmouseenter = () => luz(true);
       g.onmouseleave = et.onmouseleave = () => luz(false);
       g.onclick = et.onclick = () => ir(o.id);
