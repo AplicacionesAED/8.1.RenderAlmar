@@ -381,4 +381,10 @@ for (const { node } of pois) {
   btn.addEventListener('click', () => dlg.showModal());
   dlg.querySelector('.poi-x')?.addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  // miniaturas de la ficha: cada una pasa a ser la foto de portada
+  const portada = dlg.querySelector('.club-portada img');
+  dlg.querySelectorAll('[data-foto]').forEach((b, _, todas) => b.addEventListener('click', () => {
+    portada.src = b.dataset.foto; portada.alt = b.dataset.alt;
+    todas.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
 }

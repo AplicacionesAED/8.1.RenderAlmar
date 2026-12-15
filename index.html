@@ -386,7 +386,48 @@
   .poi-tarjeta .poi-k{padding:0 12px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dorado-claro)}
   .poi-tarjeta b{padding:2px 12px 0;font:400 19px/1.15 var(--serif);color:var(--sand)}
   .poi-tarjeta .poi-ver{padding:4px 12px 0;font-size:11.5px;color:var(--sand);opacity:.75}
-  #club-gal img{height:auto;cursor:default} /* galería de la ficha del club (fotos de matimbaclub.com), sin ampliar */
+  /* Ficha de Matimbá Club: portada a todo el ancho con el título encima, miniaturas que cambian la portada y el contenido
+     en dos columnas (fotos de matimbaclub.com) */
+  #club-dlg{width:min(900px,calc(100vw - 32px));padding:0;background:#003442;border:1px solid rgba(205,178,126,.25)}
+  #club-dlg .poi-x{z-index:2;top:16px;right:16px;width:36px;height:36px;background:rgba(0,30,38,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .club-portada{position:relative;margin:0;aspect-ratio:16/8;overflow:hidden;background:#00262f}
+  .club-portada img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .3s ease}
+  .club-portada figcaption{position:absolute;left:0;right:0;bottom:0;padding:70px 32px 22px;background:linear-gradient(0deg,rgba(0,30,38,.92),rgba(0,30,38,.55) 55%,rgba(0,30,38,0))}
+  .club-portada .poi-eyebrow{color:var(--dorado-claro);opacity:1!important}
+  #club-dlg .club-portada h3{margin:6px 0 0;font-size:34px;line-height:1.1;color:#fff}
+  .club-tiras{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:14px 32px 0}
+  .club-tiras button{padding:0;border:0;border-radius:8px;overflow:hidden;cursor:pointer;background:none;opacity:.55;outline:2px solid transparent;
+    outline-offset:2px;transition:opacity .2s,outline-color .2s}
+  .club-tiras button:hover,.club-tiras button[aria-pressed="true"]{opacity:1}
+  .club-tiras button[aria-pressed="true"]{outline-color:var(--dorado-claro)}
+  .club-tiras button:focus-visible{outline-color:#fff}
+  .club-tiras img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+  .club-cuerpo{display:grid;grid-template-columns:1fr 1.25fr;gap:36px;padding:26px 32px 30px}
+  .club-intro p{margin:0 0 20px;font-size:15px;line-height:1.65;opacity:.92}
+  #club-dlg .cta{margin:0}
+  .club-amen h4{margin:0 0 12px;color:var(--dorado-claro);opacity:1}
+  #club-dlg .poi-amen{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+  #club-dlg .poi-amen div{padding-top:10px;border-top:1px solid rgba(205,178,126,.3)}
+  #club-dlg .poi-amen dt{font:400 16px/1.25 var(--serif);color:#fff}
+  #club-dlg .poi-amen dd{margin:3px 0 0;font-size:12.5px;line-height:1.45;opacity:.75}
+  #club-dlg .poi-more{margin-top:18px!important}
+  /* scroll de la ficha: barra fina dorada, sin arrastrar la página de fondo, y la × fija arriba al bajar */
+  #club-dlg{scrollbar-width:thin;scrollbar-color:rgba(205,178,126,.55) transparent;overscroll-behavior:contain;scroll-behavior:smooth}
+  #club-dlg::-webkit-scrollbar{width:8px}
+  #club-dlg::-webkit-scrollbar-track{background:transparent;margin:14px 0}
+  #club-dlg::-webkit-scrollbar-thumb{background:rgba(205,178,126,.55);border-radius:8px;border:2px solid #003442}
+  #club-dlg .poi-x{position:sticky;float:right;top:16px;margin:16px 16px -52px 0}
+  #club-dlg .poi-more{display:flex;flex-wrap:wrap;gap:6px;align-items:center;opacity:1!important}
+  #club-dlg .poi-more span{padding:4px 10px;border-radius:999px;border:1px solid rgba(205,178,126,.3);font-size:11.5px;opacity:.85}
+  #club-dlg .poi-more b{font-weight:400;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dorado-claro);margin-right:4px}
+  @media (max-width:760px){
+    .club-portada{aspect-ratio:4/3}
+    .club-portada figcaption{padding:50px 20px 16px}
+    #club-dlg .club-portada h3{font-size:26px}
+    .club-tiras{grid-template-columns:repeat(7,minmax(64px,1fr));overflow-x:auto;padding:12px 20px 4px}
+    .club-cuerpo{grid-template-columns:1fr;gap:24px;padding:20px 20px 24px}
+    #club-dlg .poi-amen{grid-template-columns:1fr}
+  }
   /* flecha: línea dorada que baja de la tarjeta y termina en un punto con pulso sobre el lugar */
   #poi-club i{position:relative;width:2px;height:40px;background:linear-gradient(var(--dorado-claro),rgba(205,178,126,.55))}
   #poi-club i::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin:0 0 0 -6px;border:0;border-radius:50%;
@@ -441,30 +482,41 @@
 </div>
 <dialog id="club-dlg" class="poi-dlg" aria-labelledby="club-dlg-t">
   <button type="button" class="poi-x" aria-label="Cerrar">×</button>
-  <p class="poi-eyebrow">A pocos minutos de Almar · Barú – Cholón, Cartagena</p>
-  <h3 id="club-dlg-t">Matimbá Club &amp; Suites</h3>
-  <div class="poi-gal" id="club-gal">
-    <img src="/showcase/club_club-aereo.webp" alt="Vista aérea de Matimbá Club frente al mar" width="1120" height="630">
-    <img src="/showcase/club_club-piscina.webp" alt="Piscina del club" width="480" height="360" loading="lazy">
-    <img src="/showcase/club_beach-club-render.webp" alt="Beach Club" width="480" height="360" loading="lazy">
-    <img src="/showcase/club_suite-terraza.webp" alt="Terraza de una suite" width="480" height="360" loading="lazy">
-    <img src="/showcase/club_spa-piscina.webp" alt="Piscina del spa" width="480" height="360" loading="lazy">
-    <img src="/showcase/club_restaurante-plato.webp" alt="Restaurante frente al mar" width="480" height="360" loading="lazy">
-    <img src="/showcase/club_muelle-nautico.webp" alt="Muelle del club náutico" width="480" height="360" loading="lazy">
+  <figure class="club-portada">
+    <img id="club-foto" src="/showcase/club_club-aereo.webp" alt="Vista aérea del club frente al mar" width="1280" height="720">
+    <figcaption>
+      <p class="poi-eyebrow">A pocos minutos de Almar · Barú – Cholón, Cartagena</p>
+      <h3 id="club-dlg-t">Matimbá Club &amp; Suites</h3>
+    </figcaption>
+  </figure>
+  <div class="club-tiras" id="club-gal" aria-label="Fotos del club">
+      <button type="button" data-foto="/showcase/club_club-aereo.webp" data-alt="Vista aérea del club frente al mar" aria-label="Vista aérea del club frente al mar" aria-pressed="true"><img src="/showcase/club_club-aereo.webp" alt="" width="1280" height="720" loading="lazy"></button>
+      <button type="button" data-foto="/showcase/club_club-piscina.webp" data-alt="Piscina del club" aria-label="Piscina del club" aria-pressed="false"><img src="/showcase/club_club-piscina.webp" alt="" width="1280" height="720" loading="lazy"></button>
+      <button type="button" data-foto="/showcase/club_beach-club-render.webp" data-alt="Beach Club" aria-label="Beach Club" aria-pressed="false"><img src="/showcase/club_beach-club-render.webp" alt="" width="1280" height="720" loading="lazy"></button>
+      <button type="button" data-foto="/showcase/club_suite-terraza.webp" data-alt="Terraza de una suite" aria-label="Terraza de una suite" aria-pressed="false"><img src="/showcase/club_suite-terraza.webp" alt="" width="1280" height="720" loading="lazy"></button>
+      <button type="button" data-foto="/showcase/club_spa-piscina.webp" data-alt="Piscina del spa" aria-label="Piscina del spa" aria-pressed="false"><img src="/showcase/club_spa-piscina.webp" alt="" width="1280" height="720" loading="lazy"></button>
+      <button type="button" data-foto="/showcase/club_restaurante-plato.webp" data-alt="Gastronomía" aria-label="Gastronomía" aria-pressed="false"><img src="/showcase/club_restaurante-plato.webp" alt="" width="1280" height="720" loading="lazy"></button>
+      <button type="button" data-foto="/showcase/club_muelle-nautico.webp" data-alt="Muelle del club náutico" aria-label="Muelle del club náutico" aria-pressed="false"><img src="/showcase/club_muelle-nautico.webp" alt="" width="1280" height="720" loading="lazy"></button>
   </div>
-  <p>Club privado por invitación frente al mar, dentro de un parque natural en Barú – Cholón, pensado como un oasis para
-    sus socios, familiares y amigos, con énfasis en la arquitectura, el interiorismo y la calidad del servicio.</p>
-  <h4>Amenidades y servicios</h4>
-  <dl class="poi-amen">
-    <dt>Hotel &amp; Suites</dt><dd>Como socio, se es dueño de un hotel de lujo.</dd>
-    <dt>Wellness &amp; Spa</dt><dd>Menú de masajes y experiencia personalizada.</dd>
-    <dt>Gastronomía</dt><dd>Restaurante frente al mar.</dd>
-    <dt>Club Náutico</dt><dd>Para los amantes de los deportes náuticos.</dd>
-    <dt>Beach Club</dt><dd>Experiencia frente al mar.</dd>
-    <dt>Kids Club</dt><dd>Espacios para la diversión y la seguridad de los niños.</dd>
-  </dl>
-  <p class="poi-more">También: Beach Lounge · Tenis Club · Sport Bar · Fitness Center · Business Center · Eventos · Experiencias</p>
-  <a class="cta solid" href="https://www.matimbaclub.com/el-club" target="_blank" rel="noopener">Ver el sitio del club ↗</a>
+  <div class="club-cuerpo">
+    <div class="club-intro">
+      <p>Club privado por invitación frente al mar, dentro de un parque natural en Barú – Cholón, pensado como un oasis para
+        sus socios, familiares y amigos, con énfasis en la arquitectura, el interiorismo y la calidad del servicio.</p>
+      <a class="cta solid" href="https://www.matimbaclub.com/el-club" target="_blank" rel="noopener">Ver el sitio del club ↗</a>
+    </div>
+    <div class="club-amen">
+      <h4>Amenidades y servicios</h4>
+      <dl class="poi-amen">
+        <div><dt>Hotel &amp; Suites</dt><dd>Como socio, se es dueño de un hotel de lujo.</dd></div>
+        <div><dt>Wellness &amp; Spa</dt><dd>Menú de masajes y experiencia personalizada.</dd></div>
+        <div><dt>Gastronomía</dt><dd>Restaurante frente al mar.</dd></div>
+        <div><dt>Club Náutico</dt><dd>Para los amantes de los deportes náuticos.</dd></div>
+        <div><dt>Beach Club</dt><dd>Experiencia frente al mar.</dd></div>
+        <div><dt>Kids Club</dt><dd>Espacios para la diversión y la seguridad de los niños.</dd></div>
+      </dl>
+      <p class="poi-more"><b>También</b><span>Beach Lounge</span><span>Tenis Club</span><span>Sport Bar</span><span>Fitness Center</span><span>Business Center</span><span>Eventos</span><span>Experiencias</span></p>
+    </div>
+  </div>
 </dialog>
 <div id="spin-hint" aria-hidden="true">
   <div class="row"><span aria-hidden="true">‹</span>
