@@ -87,7 +87,8 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   // (las más cercanas al ángulo primero), y cada toma se muestra con la mejor que haya, también durante el giro.
   // Cada mapa de bits se decodifica ya recortado y al tamaño del lienzo (no al de la foto): menos memoria y la imagen
   // escalada una sola vez con calidad alta. Cuántas tomas se tienen listas alrededor del ángulo depende de esa memoria.
-  const blobs = new Map(), hdBlobs = new Map(), bitmaps = new Map(), decoding = new Set(); // bitmaps: i → { bmp, hd, key, id }
+  const blobs = new Map(), hdBlobs = new Map(), bitmaps = new Map(), decoding = new Set(); // bitmaps: i → { bmp, hd, q, key, id }
+  const blobQ = new Map(); // calidad de la foto liviana que hay de cada toma: 0 = m960 (la rápida), 1 = TIER.m
   const FULL_HD = !LOW_MEM;  // celulares y poca memoria: solo la HD de la toma detenida (las 8 últimas)
   const BUDGET = (LOW_MEM ? 120 : 320) * 1e6; // bytes para mapas de bits decodificados
   const PARALLEL = 4;        // decodificaciones a la vez
@@ -99,17 +100,36 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   const ring = (a, b) => { const d = Math.abs(a - b) % N; return Math.min(d, N - d); };
 
   function fetchBlob(u) { return fetch(u).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))); }
+  // 15-dic-2026: en producción, con una conexión normal, las 117 livianas de 1600 tardaban ~12 s y al girar hacia una
+  // zona aún sin descargar la imagen se quedaba quieta y luego saltaba. Ahora primero baja la versión de 960 de todas
+  // (14 MB), de lo grueso a lo fino (una de cada 8 alrededor de toda la torre, luego de cada 4, de cada 2 y el resto):
+  // así a cualquier ángulo hay pronto una toma cerca. Después, en pantallas grandes, la de 1600; al final las HD.
   function preload() {
     if (state.started) return;
     state.started = true;
     const c = Math.round(slot(state.want));
-    const order = [...Array(N).keys()].sort((a, b) => ring(a, c) - ring(b, c));
-    let next = 0, running = 6;
-    const worker = () => { // 6 descargas en paralelo, las más cercanas primero; al terminar, las HD
-      if (next >= order.length) { if (--running === 0) preloadHd(); return; }
-      const i = order[next++];
-      fetchBlob(url(TIER.m, FRAMES[i])).then((b) => { blobs.set(i, b); state.loaded.add(FRAMES[i]); want(); }).catch(() => {}).finally(worker);
+    const nivel = (i) => { const o = ((i - c) % N + N) % N; return o % 8 === 0 ? 0 : o % 4 === 0 ? 1 : o % 2 === 0 ? 2 : 3; };
+    const grueso = [...Array(N).keys()].sort((a, b) => nivel(a) - nivel(b) || ring(a, c) - ring(b, c));
+    const fases = [['m960', 0, grueso]];
+    if (TIER.m !== 'm960') fases.push([TIER.m, 1, null]); // la de 1600: la más cercana a donde se mira primero
+    let fase = 0, next = 0, running = 6;
+    const worker = () => { // 6 descargas en paralelo
+      const [tier, q, orden] = fases[fase] ?? [];
+      if (!tier) { if (--running === 0) preloadHd(); return; }
+      let i;
+      if (orden) { if (next >= orden.length) { fase++; next = 0; worker(); return; } i = orden[next++]; }
+      else {
+        const t = ((Math.round(target) % N) + N) % N; i = -1;
+        for (let j = 0; j < N; j++) if ((blobQ.get(j) ?? -1) < q && !pedidas.has(j) && (i < 0 || ring(j, t) < ring(i, t))) i = j;
+        if (i < 0) { fase++; worker(); return; }
+        pedidas.add(i);
+      }
+      fetchBlob(url(tier, FRAMES[i])).then((b) => {
+        if ((blobQ.get(i) ?? -1) < q) { blobs.set(i, b); blobQ.set(i, q); }
+        state.loaded.add(FRAMES[i]); want();
+      }).catch(() => {}).finally(worker);
     };
+    const pedidas = new Set(); // de la fase de 1600, ya pedidas
     for (let k = 0; k < 6; k++) worker();
   }
   // todas las HD en segundo plano (solo escritorio), siempre la más cercana a donde se está mirando
@@ -129,7 +149,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   }
   // decodifica la mejor foto de una toma, recortada (Disponibilidad) y al tamaño del lienzo
   function decode(i) {
-    const isHd = hdBlobs.has(i), key = viewKey(), crop = centered() ? CROP[i] : null;
+    const isHd = hdBlobs.has(i), q = isHd ? 2 : blobQ.get(i) ?? 0, key = viewKey(), crop = centered() ? CROP[i] : null;
     decoding.add(i);
     createImageBitmap(isHd ? hdBlobs.get(i) : blobs.get(i)).then((full) => {
       const fw = full.width, fh = full.height;
@@ -139,7 +159,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     }).then((bmp) => {
       if (key !== viewKey()) { bmp.close(); return; }
       bitmaps.get(i)?.bmp.close();
-      bitmaps.set(i, { bmp, hd: isHd, key, id: ++bmpId });
+      bitmaps.set(i, { bmp, hd: isHd, q, key, id: ++bmpId });
       invalidate();
     }).catch(() => {}).finally(() => { decoding.delete(i); want(); });
   }
@@ -156,7 +176,8 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
       if (decoding.size >= PARALLEL) break;
       if (decoding.has(i) || (!blobs.has(i) && !hdBlobs.has(i))) continue;
       const b = bitmaps.get(i);
-      if (!b || b.key !== key || (!b.hd && hdBlobs.has(i))) decode(i);
+      const mejor = hdBlobs.has(i) ? 2 : blobQ.get(i) ?? 0; // llegó una versión mejor que la decodificada
+      if (!b || b.key !== key || b.q < mejor) decode(i);
     }
     const keepSet = new Set(need.slice(0, K + 6));
     for (const [i, b] of bitmaps) if (!keepSet.has(i)) { b.bmp.close(); bitmaps.delete(i); }
