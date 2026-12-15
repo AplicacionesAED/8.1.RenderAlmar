@@ -113,7 +113,7 @@
   },
   {
    "id": "rec_ppal",
-   "nombre": "Recámara principal",
+   "nombre": "Habitación principal",
    "p": [
     17.98,
     8.78,
@@ -198,7 +198,7 @@
   },
   {
    "id": "rec_2",
-   "nombre": "Recámara 2",
+   "nombre": "Habitación 2",
    "p": [
     26.08,
     10.98,
@@ -245,7 +245,7 @@
   },
   {
    "id": "bano_2",
-   "nombre": "Baño recámara 2",
+   "nombre": "Baño habitación 2",
    "p": [
     23.54,
     12.36,
@@ -278,7 +278,7 @@
   },
   {
    "id": "rec_3",
-   "nombre": "Recámara 3",
+   "nombre": "Habitación 3",
    "p": [
     22.34,
     8,
@@ -325,7 +325,7 @@
   },
   {
    "id": "bano_3",
-   "nombre": "Baño recámara 3",
+   "nombre": "Baño habitación 3",
    "p": [
     21.79,
     7.15,

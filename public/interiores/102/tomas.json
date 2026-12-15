@@ -111,7 +111,7 @@
   },
   {
    "id": "rec_ppal",
-   "nombre": "Recámara principal",
+   "nombre": "Habitación principal",
    "p": [
     71.9,
     -14.8,
@@ -196,7 +196,7 @@
   },
   {
    "id": "rec_2",
-   "nombre": "Recámara 2",
+   "nombre": "Habitación 2",
    "p": [
     75.4,
     -17.5,
@@ -243,7 +243,7 @@
   },
   {
    "id": "bano_2",
-   "nombre": "Baño recámara 2",
+   "nombre": "Baño habitación 2",
    "p": [
     74.15,
     -17.7,
