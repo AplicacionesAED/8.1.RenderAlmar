@@ -108,13 +108,13 @@ export function openInterior(title, info, opc = {}) {
       const x = d[0] * e.r[0] + d[1] * e.r[1], y = d[0] * e.u[0] + d[1] * e.u[1] + d[2] * e.u[2];
       return [(x / z / tx + 1) / 2 * w, (1 - y / z / ty) / 2 * h];
     };
-    let cerca = null, dCerca = 1e9;
+    let cerca = null, dCerca = 1e9; const items = [];
     svg.querySelectorAll('.int-aro').forEach((g) => {
       const o = tomas.find((t) => t.id === g.dataset.id), m = (actual.marcas || {})[o.id] || o.p;
       const cx = m[0] - actual.p[0], cy = m[1] - actual.p[1], largo = Math.hypot(cx, cy) || 1;
       // si la toma trae la dirección de la puerta (sacada del plano), la flecha apunta por donde se cruza la puerta;
       // si no, desde la cámara hacia el punto
-      const dr = (actual.dirs || {})[o.id];
+      const dr = largo < 3.2 ? (actual.dirs || {})[o.id] : null; // de cerca, por la puerta; de lejos, hacia adelante
       const fx = dr ? dr[0] : cx / largo, fy = dr ? dr[1] : cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
       const punto = (a, b) => pant([cx + rx * a + fx * b, cy + ry * a + fy * b, -1.70]); // a: costado, b: avance
       const z = cx * e.f[0] + cy * e.f[1] - 1.70 * e.f[2];
@@ -165,11 +165,28 @@ export function openInterior(title, info, opc = {}) {
       }
       // a ras del piso la flecha se aplasta en una raya: si queda baja en pantalla se alarga hacia adelante (no hacia los lados)
       const alto = () => Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
-      if (alto() < 14) {
-        const kb = Math.min(3.2, 14 / Math.max(alto(), 4));
+      if (alto() < 24) {
+        const kb = Math.min(4, 24 / Math.max(alto(), 4));
         const p2 = chevron().map(([a, b]) => punto(a * k, b * k * kb));
         if (p2.every(Boolean)) pts = p2;
       }
+      items.push({ g, et, pts });
+    });
+    // si varias flechas caen casi en el mismo punto de la pantalla (puertas del mismo pasillo vistas de frente) se
+    // abren en abanico lateral para que no se pisen
+    const cx0 = (q) => (Math.min(...q.pts.map((p) => p[0])) + Math.max(...q.pts.map((p) => p[0]))) / 2;
+    const cy0 = (q) => (Math.min(...q.pts.map((p) => p[1])) + Math.max(...q.pts.map((p) => p[1]))) / 2;
+    items.sort((p, q) => cx0(p) - cx0(q));
+    const SEP = 64;
+    for (let i = 1; i < items.length; i++) {
+      const p = items[i - 1], q = items[i];
+      if (Math.abs(cy0(p) - cy0(q)) < 40 && cx0(q) - cx0(p) < SEP) {
+        const mv = (SEP - (cx0(q) - cx0(p))) / 2;
+        p.pts = p.pts.map(([x, y]) => [x - mv, y]); q.pts = q.pts.map(([x, y]) => [x + mv, y]);
+        for (let j = i - 2; j >= 0; j--) { if (cx0(items[j + 1]) - cx0(items[j]) < SEP) items[j].pts = items[j].pts.map(([x, y]) => [x - mv, y]); else break; }
+      }
+    }
+    for (const { g, et, pts } of items) {
       const fl = g.querySelector('.int-flecha'), hit = g.querySelector('.int-hit');
       fl.setAttribute('points', pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '));
       const bx0 = Math.min(...pts.map((q) => q[0])), bx1 = Math.max(...pts.map((q) => q[0]));
@@ -186,7 +203,7 @@ export function openInterior(title, info, opc = {}) {
         const dc = Math.hypot(mx - w / 2, my - h / 2);
         if (et.style.visibility !== 'hidden' && dc < dCerca) { dCerca = dc; cerca = et; }
       }
-    });
+    }
     box.querySelectorAll('.int-etiqueta').forEach((x) => x.classList.toggle('cerca', x === cerca));
   }
 
