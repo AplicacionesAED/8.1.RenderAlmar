@@ -76,6 +76,7 @@ export function openInterior(title, info, opc = {}) {
   };
 
   const teclas = new Set();
+  let vista = null, cfg = null, sel = null; // editor de flechas (?editar)
   let tomas = [], actual = null, az = 0, el = -0.12, fov = FOV_ENTRADA, fovT = FOV_ENTRADA, sucio = true, raf = 0, cerrado = false, yendo = false;
   const ejes = () => {
     const f = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)], r = [Math.sin(az), -Math.cos(az), 0];
@@ -97,6 +98,7 @@ export function openInterior(title, info, opc = {}) {
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     gl.viewport(0, 0, cv.width, cv.height);
     const ty = Math.tan(fov * RAD / 2), tx = ty * w / h, e = ejes();
+    vista = { e, tx, ty, w, h };
     gl.uniform3fv(U('f'), e.f); gl.uniform3fv(U('r'), e.r); gl.uniform3fv(U('u'), e.u); gl.uniform2f(U('t'), tx, ty);
     gl.uniform1f(U('mira'), actual.mira * RAD);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -121,16 +123,22 @@ export function openInterior(title, info, opc = {}) {
       const encima = largo < 1.2;
       const dd = [o.p[0] - actual.p[0], o.p[1] - actual.p[1]], ld = Math.hypot(dd[0], dd[1]) || 1;
       const ve2 = encima ? ((actual.dirs || {})[o.id] || [dd[0] / ld, dd[1] / ld]) : null;
-      const bx = encima ? ve2[0] * 1.8 : lejos ? cx / largo * 2.2 : cx, by = encima ? ve2[1] * 1.8 : lejos ? cy / largo * 2.2 : cy;
+      let bx = encima ? ve2[0] * 1.8 : lejos ? cx / largo * 2.2 : cx, by = encima ? ve2[1] * 1.8 : lejos ? cy / largo * 2.2 : cy;
       const dr = encima ? ve2 : lejos ? null : (actual.dirs || {})[o.id];
-      const fx = dr ? dr[0] : cx / largo, fy = dr ? dr[1] : cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
+      let fx = dr ? dr[0] : cx / largo, fy = dr ? dr[1] : cy / largo;
+      // 15-dic-2026: posición y dirección fijas, puestas a mano (tomas.json: flechas[destino] = { x, y, rumbo }, rumbo en
+      // grados, 0 = +x y sentido antihorario, como el plano); las reglas de arriba quedan solo para saltos sin fijar
+      const fija = (actual.flechas || {})[o.id];
+      if (fija) { bx = fija.x - actual.p[0]; by = fija.y - actual.p[1]; fx = Math.cos(fija.rumbo * RAD); fy = Math.sin(fija.rumbo * RAD); }
+      g._pos = { x: +(bx + actual.p[0]).toFixed(3), y: +(by + actual.p[1]).toFixed(3), rumbo: Math.round(Math.atan2(fy, fx) / RAD) };
+      const rx = -fy, ry = fx; // avance y costado de la flecha
       const punto = (a, b) => pant([bx + rx * a + fx * b, by + ry * a + fy * b, -1.70]); // a: costado, b: avance
       const z = bx * e.f[0] + by * e.f[1] - 1.70 * e.f[2];
       // chevron grueso acostado en el piso, como en la referencia: banda ancha (~14 cm), extremos y punta
       // redondeados; así el trazo se ve en perspectiva y queda pintado en el piso
       // la flecha se corre hacia atrás unos 55 cm para que quede en el piso delante de la puerta (no encima del
       // vidrio o de la hoja): la punta apunta al vano pero el cuerpo se lee acostado en el piso
-      const atras = lejos || encima ? 0 : dr ? 0.1 : Math.min(0.55, largo * 0.5);
+      const atras = fija || lejos || encima ? 0 : dr ? 0.1 : Math.min(0.55, largo * 0.5);
       const w2 = 0.45, a0 = -0.2 - atras, a1 = 0.28 - atras, t = 0.07;
       const chevron = () => {
         const e1 = [-w2, a0], vt = [0, a1], e2 = [w2, a0];
@@ -253,18 +261,55 @@ export function openInterior(title, info, opc = {}) {
       };
       g.onmouseenter = et.onmouseenter = () => luz(true);
       g.onmouseleave = et.onmouseleave = () => luz(false);
-      g.onclick = et.onclick = () => ir(o.id);
+      g.onclick = et.onclick = () => (EDITAR ? elegir(o.id) : ir(o.id));
       box.append(et);
       svg.append(g);
     }
     sucio = true; cv.style.opacity = 1; yendo = false;
+    if (EDITAR) { sel = null; panelEditor(); }
     opc.onToma?.(id);
     for (const s of t.saltos || []) if (tomas.some((x) => x.id === s)) foto(s); // vecinas por adelantado
   }
 
+  // --- Editor de flechas (?editar en la URL): clic en una flecha la elige; clic en el piso la pone ahí; Q / E la giran
+  // 5° (con Mayús, 15°). "Copiar tomas.json" deja el archivo completo en el portapapeles para pegarlo en
+  // public/interiores/<apto>/tomas.json
+  const EDITAR = new URLSearchParams(location.search).has('editar');
+  const ed = EDITAR ? document.createElement('div') : null;
+  if (ed) {
+    window.__intMirar = (a, b) => { az = a; el = limEl(b); sucio = true; }; // para revisar cada flecha con capturas
+    ed.className = 'int-editor int-panel';
+    box.append(ed); box.classList.add('editando');
+  }
+  const fijar = (id) => ((actual.flechas ??= {})[id] ??= { ...svg.querySelector(`.int-aro[data-id="${id}"]`)?._pos });
+  function elegir(id) { sel = id; fijar(id); panelEditor(); sucio = true; }
+  function panelEditor() {
+    if (!ed || !actual) return;
+    svg.querySelectorAll('.int-aro').forEach((g) => g.classList.toggle('sel', g.dataset.id === sel));
+    const f = sel && actual.flechas?.[sel], o = sel && tomas.find((x) => x.id === sel);
+    ed.innerHTML = `<b>Editor de flechas · ${actual.nombre}</b>
+      ${f ? `<p>${o.nombre}: x ${f.x}, y ${f.y}, rumbo ${f.rumbo}°</p><p>Clic en el piso: mover · Q / E: girar 5° (Mayús: 15°)</p>`
+          : '<p>Clic en una flecha para elegirla.</p>'}
+      <button type="button" data-a="copiar">Copiar tomas.json</button><span class="ed-ok" role="status"></span>`;
+    ed.querySelector('[data-a="copiar"]').onclick = async () => {
+      await navigator.clipboard.writeText(JSON.stringify(cfg, null, 1) + '\n');
+      ed.querySelector('.ed-ok').textContent = ' copiado';
+    };
+  }
+  function ponerEnPiso(cx, cy) { // del punto de la pantalla al piso (1,70 m bajo la cámara)
+    if (!sel || !vista) return;
+    const { e, tx, ty, w, h } = vista, r = cv.getBoundingClientRect();
+    const x = ((cx - r.left) / w * 2 - 1) * tx, y = (1 - (cy - r.top) / h * 2) * ty;
+    const d = [e.f[0] + e.r[0] * x + e.u[0] * y, e.f[1] + e.r[1] * x + e.u[1] * y, e.f[2] + e.u[2] * y];
+    if (d[2] >= -0.02) return; // mirando sobre el horizonte: no toca el piso
+    const k = -1.70 / d[2], f = fijar(sel);
+    f.x = +(actual.p[0] + d[0] * k).toFixed(3); f.y = +(actual.p[1] + d[1] * k).toFixed(3);
+    panelEditor(); sucio = true;
+  }
+
   // arrastrar mira alrededor; rueda o pellizco acerca
-  let arr = null;
-  cv.addEventListener('pointerdown', (e) => { arr = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  let arr = null, arr0 = null;
+  cv.addEventListener('pointerdown', (e) => { arr = arr0 = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', (e) => {
     if (!arr) return;
     const k = fov * RAD / cv.clientHeight;
@@ -272,12 +317,19 @@ export function openInterior(title, info, opc = {}) {
     arr = [e.clientX, e.clientY]; sucio = true;
   });
   const soltar = () => { arr = null; };
-  cv.addEventListener('pointerup', soltar);
+  cv.addEventListener('pointerup', (e) => {
+    if (EDITAR && arr0 && Math.hypot(e.clientX - arr0[0], e.clientY - arr0[1]) < 4) ponerEnPiso(e.clientX, e.clientY);
+    soltar();
+  });
   cv.addEventListener('pointercancel', soltar);
   cv.addEventListener('wheel', (e) => { fovT = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, fovT + Math.max(-4, Math.min(4, e.deltaY * 0.02)))); sucio = true; e.preventDefault(); }, { passive: false });
   const onResize = () => { sucio = true; };
   const onKey = (e) => {
     if (e.key === 'Escape') close();
+    else if (EDITAR && sel && /^[qe]$/i.test(e.key)) {
+      const f = fijar(sel); f.rumbo = Math.round(((f.rumbo + (e.key.toLowerCase() === 'q' ? 1 : -1) * (e.shiftKey ? 15 : 5)) % 360 + 360) % 360);
+      panelEditor(); sucio = true;
+    }
     else if (e.key.startsWith('Arrow')) { teclas.add(e.key); e.preventDefault(); e.stopPropagation(); }
   };
   const onKeyUp = (e) => teclas.delete(e.key);
@@ -304,9 +356,9 @@ export function openInterior(title, info, opc = {}) {
     box.remove();
   }
 
-  fetch(`${base}/tomas.json`).then((r) => r.json()).then((cfg) => {
+  fetch(`${base}/tomas.json`).then((r) => r.json()).then((c) => {
     if (cerrado) return;
-    tomas = cfg.tomas;
+    cfg = c; tomas = c.tomas;
     dibujar();
     ir(tomas.some((x) => x.id === opc.toma) ? opc.toma : tomas[0].id);
   }).catch(() => { sub.textContent = 'No se pudo cargar el recorrido'; });

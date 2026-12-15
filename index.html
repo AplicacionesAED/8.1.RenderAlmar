@@ -102,6 +102,12 @@
   .int-etiqueta.on{transform:translate(-50%,0) scale(1.08)}
   .int-etiqueta.on{opacity:1}
   @media (hover:none){.int-etiqueta.cerca{opacity:1}}
+  /* editor de flechas (?editar) */
+  .int-editor{left:14px;bottom:14px;padding:12px 14px;max-width:340px;font-size:12.5px}
+  .int-editor p{margin:6px 0;opacity:.85}
+  .int-editor button{font:inherit;cursor:pointer;margin-top:6px;padding:7px 12px;border-radius:999px;border:0;background:var(--sea);color:#fff}
+  .int360.editando .int-etiqueta{opacity:1;pointer-events:auto}
+  .int-aro.sel .int-flecha{fill:var(--dorado-claro);stroke:var(--sea);animation:none}
   @keyframes spot-pulse{50%{box-shadow:0 0 0 8px rgba(255,255,255,.18),0 2px 10px rgba(0,0,0,.35)}}
   /* --- Presentación: barra lateral flotante y secciones (src/showcase.js) --- */
   :root{--sand:#EDE7D8;--deep:#003442;--sea:#9C7D46;--sea-2:#B0925A;--arena:#F2EBD9;--niebla:#B9C7C6;--dorado-claro:#CDB27E;--sb-w:268px;--sb-gap:18px;
