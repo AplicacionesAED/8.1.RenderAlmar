@@ -226,6 +226,15 @@
   .units-card .stats{margin:22px 0 26px;gap:18px 24px}
   .units-card .stats dt{font-size:21px}
   .units-card .price{font-size:13px;margin:0 0 16px}
+  /* apartamentos de la tipología: número con su estado como raya de color, igual que en Disponibilidad */
+  .units-aptos{margin:-8px 0 22px}
+  .units-aptos p{margin:0 0 7px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.6}
+  .units-aptos div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .units-aptos button{position:relative;min-width:50px;padding:8px 10px 9px;border-radius:10px;border:1px solid rgba(0,52,66,.18);background:rgba(0,52,66,.04);
+    color:var(--deep);font:inherit;font-size:13.5px;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s,border-color .15s}
+  .units-aptos button::after{content:"";position:absolute;left:50%;bottom:4px;width:14px;height:2px;margin-left:-7px;border-radius:2px;background:var(--st)}
+  .units-aptos button:hover:not(:disabled){background:rgba(0,52,66,.1);border-color:rgba(0,52,66,.35)}
+  .units-aptos button:disabled{cursor:default;opacity:.55}
   #legal-dlg{max-width:520px;border:0;border-radius:16px;padding:26px 28px;font-family:var(--ui);font-size:13px;line-height:1.6;color:var(--deep);background:var(--sand)}
   #legal-dlg::backdrop{background:rgba(0,30,38,.5)}
   #legal-dlg h3{font:400 22px var(--serif);margin:0 0 10px}

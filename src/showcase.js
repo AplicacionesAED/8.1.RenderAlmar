@@ -1,5 +1,6 @@
 import almar from '../data/almar_units.json';
 import { leer } from './ruta.js';
+import { STATUS } from './units.js';
 
 // Presentación comercial: barra lateral flotante con secciones numeradas sobre la escena 3D.
 // Cada sección decide qué muestra la escena (órbita realista o modelo 3D) y qué capa de contenido va encima.
@@ -150,6 +151,11 @@ export function createShowcase({ setMode, units }) {
           <div><dt>${range(t.us.map((u) => u.at), ' m²')}</dt><dd>Área total</dd></div>
           <div><dt>${t.us.length}</dt><dd>Unidades · ${torres}</dd></div>
         </dl>
+        <div class="units-aptos">${[2, 1].filter((tt) => t.us.some((u) => u.t === tt)).map((tt) => `
+          <p>${almar.torres[tt].nombre} · vista al ${almar.torres[tt].vista.toLowerCase()}</p>
+          <div>${t.us.filter((u) => u.t === tt).sort((a, b) => a.n - b.n).map((u) => `<button type="button" data-apto="${tt}-${u.n}"
+            title="${u.s}" style="--st:${STATUS[u.s]?.css ?? '#8a94a0'}"${units?.tiene(tt, u.n) ? '' : ' disabled'}>${u.n}</button>`).join('')}</div>`).join('')}
+        </div>
         <p class="price">Precio desde <span class="tbd">pendiente</span></p>
         <button type="button" class="cta solid" data-ask="${t.tipo}">Solicitar información</button>
         <button type="button" class="cta ghost" data-go="disponibilidad">Ver disponibilidad</button>
@@ -159,6 +165,10 @@ export function createShowcase({ setMode, units }) {
       go('contacto');
     };
     secs.unidades.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
+    // cada apartamento del tipo lleva a Disponibilidad con ese apartamento elegido
+    secs.unidades.querySelectorAll('[data-apto]').forEach((b) => {
+      b.onclick = () => { const [tt, n] = b.dataset.apto.split('-'); go('disponibilidad'); units?.abrir(Number(tt), n); };
+    });
     nav.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t.tipo));
   }
 

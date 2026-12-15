@@ -237,6 +237,8 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       if (toma && interiorOf(u.t, u.n)) abrirInterior(u, toma); else cierraInt?.();
       return true;
     },
+    // ¿el apartamento está en la vista? (de la Torre 1 el modelo no trae los 108, 208 y 308 de HubSpot)
+    tiene: (t, n) => units.some((x) => x.t === t && x.n === n),
     // al volver a Disponibilidad la URL recupera el apartamento que seguía elegido
     escribirRuta() { if (selected) escribirApto(selected.t, selected.n); },
     // ¿hay algún prisma a la vista? (si no, la órbita no necesita dibujar la escena 3D)
