@@ -44,7 +44,8 @@ export function openInterior(title, info, opc = {}) {
     <canvas></canvas>
     <svg class="int-puntos"></svg>
     <div class="int-cab int-panel"><b>${title}</b><span class="int-sub">cargando…</span></div>
-    <button class="int-x int-panel" type="button" aria-label="Cerrar">×</button>`;
+    <button class="int-x int-panel" type="button" aria-label="Cerrar">×</button>
+    <p class="int-aviso">Render ilustrativo. Mobiliario, decoración y acabados son de referencia y pueden variar.</p>`;
   document.body.appendChild(box);
   const cv = box.querySelector('canvas'), svg = box.querySelector('.int-puntos');
   const sub = box.querySelector('.int-sub');

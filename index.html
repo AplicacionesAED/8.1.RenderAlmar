@@ -389,6 +389,14 @@
     body.dk-sel .dk-grip{height:24px}
   }
   @media (hover:none){#spin-hint .teclas{display:none}}
+  /* aviso de imágenes ilustrativas sobre la órbita y el interior 360 */
+  #aviso-render,.int-aviso{position:fixed;left:12px;right:12px;bottom:8px;z-index:14;margin:0;text-align:center;font-family:var(--ui);font-size:11px;line-height:1.35;letter-spacing:.02em;color:rgba(255,255,255,.82);
+    text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
+  #aviso-render{display:none}
+  body.sec-disponibilidad #aviso-render,body.sec-zonas #aviso-render{display:block}
+  body.int-open #aviso-render{display:none!important}
+  .int-aviso{position:absolute;bottom:10px}
+  @media (max-width:760px){body.sec-disponibilidad.units #aviso-render{bottom:68px}}
 </style>
 </head>
 <body>
@@ -426,6 +434,7 @@
     <span aria-hidden="true">›</span></div>
   <div>Arrastra para girar<span class="teclas"> · o usa <kbd>←</kbd> <kbd>→</kbd></span></div>
 </div>
+<p id="aviso-render">Imágenes ilustrativas. El proyecto construido, sus acabados y su entorno pueden variar.</p>
 <button type="button" id="list-toggle" aria-controls="dock" aria-expanded="true">Apartamentos</button>
 <aside id="dock" class="glass" aria-label="Disponibilidad">
   <header class="dk-head">
