@@ -158,13 +158,15 @@ export function createShowcase({ setMode, units }) {
         </div>
         <p class="price">Precio desde <span class="tbd">pendiente</span></p>
         <button type="button" class="cta solid" data-ask="${t.tipo}">Solicitar información</button>
-        <button type="button" class="cta ghost" data-go="disponibilidad">Ver disponibilidad</button>
+        <button type="button" class="cta ghost" data-ver-tipo="${t.tipo}">Ver disponibilidad</button>
       </aside>`;
     secs.unidades.querySelector('[data-ask]').onclick = () => {
       form.mensaje.value = `Me interesa la tipología ${t.tipo}.`;
       go('contacto');
     };
     secs.unidades.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
+    // "Ver disponibilidad": Disponibilidad con los apartamentos de esta tipología marcados
+    secs.unidades.querySelector('[data-ver-tipo]').onclick = () => { go('disponibilidad'); units?.marcarTipo(t.tipo); };
     // cada apartamento del tipo lleva a Disponibilidad con ese apartamento elegido
     secs.unidades.querySelectorAll('[data-apto]').forEach((b) => {
       b.onclick = () => { const [tt, n] = b.dataset.apto.split('-'); go('disponibilidad'); units?.abrir(Number(tt), n); };

@@ -33,7 +33,7 @@ const planUrl = (u) => `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`;
 // onPivot(centro, torre, cotaPiso): el apartamento elegido pasa a ser el punto de giro de la cámara; onPivot(null) lo suelta
 export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   const hub1 = (n) => almar.unidades.find((u) => u.t === 1 && u.n === n);
-  const t1 = l16.units.map((a) => ({ t: 1, n: a.n, f: a.f, s: hub1(a.n)?.s ?? 'Pendiente', g: a.g, geo: a,
+  const t1 = l16.units.map((a) => ({ t: 1, n: a.n, f: a.f, s: hub1(a.n)?.s ?? 'Pendiente', tipo: hub1(a.n)?.tipo, g: a.g, geo: a,
     area: (a.u[1] - a.u[0]) * (a.w[1] - a.w[0]) }));
   const units = [...almar.unidades.filter((u) => u.t === TOWER), ...t1];
   const listEl = document.getElementById('list');
@@ -41,6 +41,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   const panel = document.getElementById('panel');
 
   let active = false, selected = null, hovered = null, filter = null, statusMode = false, torre = TOWER; // torre: pestaña de la lista
+  let tipoF = null; // tipología marcada desde Unidades ("Ver disponibilidad"): solo esos apartamentos en la vista
 
   // Un prisma por apartamento (rectángulo con su terraza, de la losa del piso a la del siguiente)
   const group = new THREE.Group();
@@ -86,14 +87,16 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   }
 
   const shown = (u) => !filter || filter === u.s;
+  const enTipo = (u) => !tipoF || u.tipo === tipoF;
   function refresh() {
     for (const { u, mesh, edges, mat } of meshes.values()) {
       const isSel = selected === u, isHov = hovered === u;
-      const on = statusMode ? shown(u) || isSel : isSel || isHov;
-      mat.color.setHex(isHov && !statusMode && !isSel ? 0x7fd0ff : STATUS[u.s].hex);
-      mat.opacity = on ? (isSel ? 0.7 : isHov ? 0.8 : statusMode ? 0.5 : 0.35) : 0;
+      const marca = statusMode || tipoF; // estados en la vista, o la tipología marcada
+      const on = marca ? (shown(u) && enTipo(u)) || isSel : isSel || isHov;
+      mat.color.setHex(isHov && !marca && !isSel ? 0x7fd0ff : STATUS[u.s].hex);
+      mat.opacity = on ? (isSel ? 0.7 : isHov ? 0.8 : marca ? 0.5 : 0.35) : 0;
       mesh.visible = on;
-      edges.visible = on && (isSel || statusMode);
+      edges.visible = on && (isSel || marca);
     }
   }
 
@@ -164,7 +167,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       const us = units.filter((u) => u.t === torre && u.f === f).sort((a, b) => a.n - b.n);
       return `
       <div class="dk-piso"><span>Piso ${f}</span><div class="dk-grid">${us.map((u) => `
-        <button type="button" data-k="${key(u)}" class="${selected === u ? 'on' : ''}" style="--st:${STATUS[u.s].css}" title="${tip(u)}" ${filter && filter !== u.s ? 'hidden' : ''}>${u.n}</button>`).join('')}</div></div>`;
+        <button type="button" data-k="${key(u)}" class="${selected === u ? 'on' : ''}${enTipo(u) ? '' : ' fuera'}" style="--st:${STATUS[u.s].css}" title="${tip(u)}" ${filter && filter !== u.s ? 'hidden' : ''}>${u.n}</button>`).join('')}</div></div>`;
     }).join('');
     listEl.querySelectorAll('[data-k]').forEach((b) => {
       b.onclick = () => select(units.find((u) => key(u) === b.dataset.k));
@@ -177,10 +180,13 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   function buildLegend() {
     const count = {};
     units.forEach((u) => { count[u.s] = (count[u.s] ?? 0) + 1; });
-    legendEl.innerHTML = `<button type="button" class="mode ${statusMode ? 'on' : ''}" data-mode title="Colorear los apartamentos en la vista">Ver en la vista</button>` + Object.keys(STATUS).filter((s) => count[s]).map((s) => `
+    legendEl.innerHTML = (tipoF ? `<button type="button" class="mode on" data-tipo title="Quitar la marca de la tipología">Tipo ${tipoF} <span aria-hidden="true">×</span></button>` : '') +
+      `<button type="button" class="mode ${statusMode ? 'on' : ''}" data-mode title="Colorear los apartamentos en la vista">Ver en la vista</button>` + Object.keys(STATUS).filter((s) => count[s]).map((s) => `
       <button type="button" data-st="${s}" class="${filter && filter !== s ? 'off' : ''}">
         <span class="dot" style="background:${STATUS[s].css}"></span>${s} <b>${count[s]}</b></button>`).join('');
     legendEl.querySelector('[data-mode]').onclick = () => { statusMode = !statusMode; refresh(); buildLegend(); };
+    const qt = legendEl.querySelector('[data-tipo]');
+    if (qt) qt.onclick = () => { tipoF = null; buildList(); buildLegend(); refresh(); };
     legendEl.querySelectorAll('[data-st]').forEach((b) => {
       b.onclick = () => {
         filter = filter === b.dataset.st ? null : b.dataset.st;
@@ -198,7 +204,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const cand = [...meshes.values()].filter((x) => x.u.t !== hiddenT && (!statusMode || shown(x.u) || selected === x.u));
+    const cand = [...meshes.values()].filter((x) => x.u.t !== hiddenT && (!(statusMode || tipoF) || (shown(x.u) && enTipo(x.u)) || selected === x.u));
     const hit = ray.intersectObjects(cand.map((x) => x.mesh), false)[0];
     return hit ? hit.object.userData.unit : null;
   }
@@ -236,6 +242,12 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       if (selected !== u) select(u);
       if (toma && interiorOf(u.t, u.n)) abrirInterior(u, toma); else cierraInt?.();
       return true;
+    },
+    // marca en la vista y en la lista los apartamentos de una tipología (null la quita); la lista abre en la torre que la tiene
+    marcarTipo(t) {
+      tipoF = t;
+      if (t && !units.some((u) => u.t === torre && u.tipo === t)) torre = units.find((u) => u.tipo === t)?.t ?? torre;
+      select(null); buildList(); buildLegend(); refresh();
     },
     // ¿el apartamento está en la vista? (de la Torre 1 el modelo no trae los 108, 208 y 308 de HubSpot)
     tiene: (t, n) => units.some((x) => x.t === t && x.n === n),
