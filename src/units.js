@@ -202,15 +202,17 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
     const hit = ray.intersectObjects(cand.map((x) => x.mesh), false)[0];
     return hit ? hit.object.userData.unit : null;
   }
+  // Inicio es una imagen fija (15-dic-2026, pedido del usuario): sin prismas, sin cursor y sin elegir apartamentos
+  const enInicio = () => document.body.classList.contains('sec-inicio');
   let down = null;
-  canvas.addEventListener('pointerdown', (e) => { if (active) down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerdown', (e) => { if (active && !enInicio()) down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
-    if (!active || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; // arrastrar es girar, no elegir
+    if (!active || enInicio() || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; // arrastrar es girar, no elegir
     const u = pick(e);
     select(u && u === selected ? null : u); // clic en el elegido lo suelta; clic en vacío, también
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!active || e.buttons) return;
+    if (!active || e.buttons || enInicio()) return;
     const u = pick(e);
     if (u === hovered) return;
     hovered = u;
@@ -220,7 +222,11 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
 
   // torre oculta temporalmente porque tapa la torre elegida (los prismas siguen a la torre)
   let hiddenT = null;
-  const applyVis = () => { group.visible = active && hiddenT !== TOWER; group1.visible = active && hiddenT !== 1; };
+  const applyVis = () => { const on = active && !enInicio(); group.visible = on && hiddenT !== TOWER; group1.visible = on && hiddenT !== 1; };
+  addEventListener('almar:seccion', () => { // al entrar a Inicio se quitan los prismas y el resaltado del cursor
+    if (enInicio()) { down = null; hovered = null; canvas.style.cursor = ''; }
+    applyVis();
+  });
   return {
     hideTower(t) { hiddenT = t; applyVis(); },
     // restaura desde la URL: elige el apartamento y, si trae toma, abre su interior en ella
@@ -234,7 +240,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
     // al volver a Disponibilidad la URL recupera el apartamento que seguía elegido
     escribirRuta() { if (selected) escribirApto(selected.t, selected.n); },
     // ¿hay algún prisma a la vista? (si no, la órbita no necesita dibujar la escena 3D)
-    anyVisible: () => active && [...meshes.values()].some((x) => x.mesh.visible),
+    anyVisible: () => active && !enInicio() && [...meshes.values()].some((x) => x.mesh.visible),
     setActive(on) {
       active = on;
       applyVis();
