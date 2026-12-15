@@ -34,13 +34,16 @@ export function createShowcase({ setMode, units }) {
   nav.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => go(b.dataset.s); });
   nav.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { tipo = b.dataset.t; go('unidades'); }; });
 
-  // Lista de apartamentos (lado derecho): se esconde y se vuelve a mostrar con su botón
+  // Panel de apartamentos (lado derecho): × lo esconde y el botón "Apartamentos" lo vuelve a mostrar;
+  // en el celular es una hoja que sube desde abajo al tocar su asa
   const listBtn = document.getElementById('list-toggle');
-  listBtn.onclick = () => {
-    const closed = document.body.classList.toggle('list-closed');
-    listBtn.textContent = closed ? '‹ Apartamentos' : 'Apartamentos ›';
-    listBtn.setAttribute('aria-expanded', String(!closed));
+  const setList = (open) => {
+    document.body.classList.toggle('list-closed', !open);
+    listBtn.setAttribute('aria-expanded', String(open));
   };
+  listBtn.onclick = () => setList(true);
+  document.getElementById('dk-close').onclick = () => setList(false);
+  document.querySelector('#dock .dk-grip').onclick = () => document.body.classList.toggle('dk-open');
 
   // Abrir y cerrar la barra (en pantallas angostas empieza cerrada)
   const setOpen = (open) => document.body.classList.toggle('sb-closed', !open);
@@ -165,6 +168,7 @@ export function createShowcase({ setMode, units }) {
 
   function go(id) {
     if (!secs[id]) id = 'inicio';
+    const antes = current;
     current = id;
     for (const [k, el] of Object.entries(secs)) el.classList.toggle('on', k === id);
     SECTIONS.forEach(([k]) => document.body.classList.toggle(`sec-${k}`, k === id));
@@ -176,7 +180,8 @@ export function createShowcase({ setMode, units }) {
     dispatchEvent(new Event('almar:seccion')); // la órbita fija su toma en Inicio
     if (leer().seccion !== id) history.replaceState(null, '', `#${id}`); // la ruta de un apartamento ya trae su sección
     if (id === 'disponibilidad') units?.escribirRuta();
-    if (matchMedia('(max-width: 760px)').matches) setOpen(false);
+    // en Disponibilidad la vista necesita espacio: el menú se recoge en el botón ☰ y vuelve al salir (en pantallas anchas)
+    if (narrow.matches || id === 'disponibilidad') setOpen(false); else if (antes === 'disponibilidad' || antes === null) setOpen(true);
   }
   // ruta del apartamento en la URL: al cargar, o si se edita el enlace, se vuelve a ese apartamento (y a su interior)
   const restaurar = () => { const r = leer(); if (r.seccion === 'disponibilidad' && r.torre) units?.abrir(r.torre, r.apto, r.toma); };

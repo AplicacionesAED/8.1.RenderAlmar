@@ -40,7 +40,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   const legendEl = document.getElementById('legend');
   const panel = document.getElementById('panel');
 
-  let active = false, selected = null, hovered = null, filter = null, statusMode = false;
+  let active = false, selected = null, hovered = null, filter = null, statusMode = false, torre = TOWER; // torre: pestaña de la lista
 
   // Un prisma por apartamento (rectángulo con su terraza, de la losa del piso a la del siguiente)
   const group = new THREE.Group();
@@ -98,42 +98,29 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   }
 
   function showPanel(u) {
+    document.body.classList.toggle('dk-sel', !!u); // la ficha ocupa el lugar de la lista en el mismo panel
     if (!u) { panel.hidden = true; return; }
     const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+    const int = interiorOf(u.t, u.n);
+    const hub = u.t === 1 ? hub1(u.n) : u;
+    const tipo = u.t === 1 ? (int ? `Tipología ${int.tipologia}` : 'Apartamento') : `Tipo ${u.tipo}`;
     panel.hidden = false;
-    if (u.t === 1) { // estado y plano de HubSpot (mismo número); el resto, solo lo medido en el IFC
-      const hub = hub1(u.n);
-      panel.innerHTML = `
-      <div class="p-kind">Apartamento · ${u.g}</div>
-      <div class="p-name">${code(u)}</div>
-      <dl>
-        ${row('Estado', `<span class="dot" style="background:${STATUS[u.s].css}"></span>${u.s}`)}
-        ${row('Piso', u.f)}
-        ${row('Huella aprox.', `${fmt(Math.round(u.area))} m²`)}
-        ${row('Vista', almar.torres[u.t].vista)}
-      </dl>
-      ${hub ? `<img class="p-plan" src="${planUrl(hub)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">
-      <div class="p-cap">Plano de HubSpot del ${u.n}: puede no coincidir con este apartamento del IFC (${u.g})</div>` : ''}
-      <p class="p-cap">Estado y plano de HubSpot. Huella medida del IFC (incluye balcón y muros). Área y tipo pendientes: HubSpot registra 8 apartamentos por piso y el IFC 7.</p>
-      ${interiorOf(u.t, u.n) ? '<button id="p-int" class="p-primary">Ver interior 360°</button>' : ''}
-      <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
-    } else panel.innerHTML = `
-      <div class="p-kind">Apartamento · Tipo ${u.tipo}</div>
-      <div class="p-name">${code(u)}</div>
-      <dl>
-        ${row('Estado', `<span class="dot" style="background:${STATUS[u.s].css}"></span>${u.s}`)}
-        ${row('Piso', u.f)}
+    panel.innerHTML = `
+      <button type="button" id="p-close" class="p-back">‹ Apartamentos</button>
+      <div class="p-kind">${almar.torres[u.t].nombre} · Piso ${u.f} · ${tipo}</div>
+      <h3 class="p-name">Apartamento ${u.n}</h3>
+      <span class="p-st"><span class="dot" style="background:${STATUS[u.s].css}"></span>${u.s}</span>
+      <dl>${u.t === 1 ? `
+        ${row('Área aprox.', `${fmt(Math.round(u.area))} m²`)}` : `
         ${row('Área privada', `${fmt(u.pa)} m²`)}
         ${row('Terraza', `${fmt(u.te)} m²`)}
         ${row('Área total', `${fmt(u.at)} m²`)}
         ${row('Habitaciones', u.al)}
-        ${row('Baños', fmt(u.ba))}
+        ${row('Baños', fmt(u.ba))}`}
         ${row('Vista', almar.torres[u.t].vista)}
       </dl>
-      <img class="p-plan" src="${planUrl(u)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">
-      <div class="p-cap">Plano tipo ${u.tipo}</div>
-      ${interiorOf(u.t, u.n) ? '<button id="p-int" class="p-primary">Ver interior 360°</button>' : ''}
-      <button id="p-close" aria-label="Cerrar">Cerrar</button>`;
+      ${hub ? `<img class="p-plan" src="${planUrl(hub)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">` : ''}
+      ${int ? '<button type="button" id="p-int" class="p-primary">Ver interior 360°</button>' : ''}`;
     const plan = panel.querySelector('.p-plan');
     if (plan) plan.onclick = (e) => {
       const box = document.createElement('div');
@@ -142,20 +129,20 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
       box.onclick = () => box.remove();
       document.body.appendChild(box);
     };
-    const int = interiorOf(u.t, u.n);
     if (int) document.getElementById('p-int').onclick = () => abrirInterior(u, null);
     document.getElementById('p-close').onclick = () => select(null);
   }
 
   function select(u) {
     selected = u;
+    if (u && u.t !== torre) { torre = u.t; buildList(); } // elegirlo en la escena cambia a la pestaña de su torre
     refresh();
     showPanel(u);
     if (u) {
       const box = new THREE.Box3().setFromObject(meshes.get(key(u)).mesh);
       onPivot?.(box.getCenter(new THREE.Vector3()), u.t, box.min.y, key(u)); // min.y: cota del piso del apartamento
     } else onPivot?.(null);
-    listEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', !!u && b.dataset.k === key(u)));
+    listEl.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', !!u && b.dataset.k === key(u)));
     if (u) escribirApto(u.t, u.n); else limpiarApto(); // la ruta en la URL sigue al apartamento elegido
   }
   // interior 360 del apartamento; la URL lleva la toma (#disponibilidad/torre-1/107/sala_cocina)
@@ -169,23 +156,29 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   }
 
   function buildList() {
-    const tip = (u) => (u.t === 1 ? `${u.s} · ${u.g} · ~${fmt(Math.round(u.area))} m²` : `${u.s} · Tipo ${u.tipo} · ${fmt(u.at)} m²`);
-    listEl.innerHTML = [TOWER, 1].map((t) => `<div class="lv"><span><b>${almar.torres[t].nombre}</b></span></div>` + [3, 2, 1].map((f) => {
-      const us = units.filter((u) => u.t === t && u.f === f).sort((a, b) => a.n - b.n);
+    const tip = (u) => (u.t === 1 ? `${u.s} · ~${fmt(Math.round(u.area))} m²` : `${u.s} · Tipo ${u.tipo} · ${fmt(u.at)} m²`);
+    const libres = (t) => units.filter((u) => u.t === t && u.s === 'Disponible').length;
+    listEl.innerHTML = `<div class="dk-tabs" role="tablist">${[TOWER, 1].map((t) => `
+        <button type="button" role="tab" data-torre="${t}" class="${t === torre ? 'on' : ''}" aria-selected="${t === torre}">${almar.torres[t].nombre}</button>`).join('')}</div>
+      <p class="dk-sub">Vista al ${almar.torres[torre].vista.toLowerCase()} · ${libres(torre)} disponibles</p>` + [3, 2, 1].map((f) => {
+      const us = units.filter((u) => u.t === torre && u.f === f).sort((a, b) => a.n - b.n);
       return `
-      <div class="lv"><span>Piso ${f}</span>${us.map((u) => `
-        <button data-k="${key(u)}" style="--st:${STATUS[u.s].css}" title="${tip(u)}" ${filter && filter !== u.s ? 'hidden' : ''}>${u.n}</button>`).join('')}</div>`;
-    }).join('')).join('');
-    listEl.querySelectorAll('button').forEach((b) => {
+      <div class="dk-piso"><span>Piso ${f}</span><div class="dk-grid">${us.map((u) => `
+        <button type="button" data-k="${key(u)}" class="${selected === u ? 'on' : ''}" style="--st:${STATUS[u.s].css}" title="${tip(u)}" ${filter && filter !== u.s ? 'hidden' : ''}>${u.n}</button>`).join('')}</div></div>`;
+    }).join('');
+    listEl.querySelectorAll('[data-k]').forEach((b) => {
       b.onclick = () => select(units.find((u) => key(u) === b.dataset.k));
+    });
+    listEl.querySelectorAll('[data-torre]').forEach((b) => {
+      b.onclick = () => { torre = Number(b.dataset.torre); buildList(); };
     });
   }
 
   function buildLegend() {
     const count = {};
     units.forEach((u) => { count[u.s] = (count[u.s] ?? 0) + 1; });
-    legendEl.innerHTML = `<button class="mode ${statusMode ? 'on' : ''}" data-mode>Estados</button>` + Object.keys(STATUS).filter((s) => count[s]).map((s) => `
-      <button data-st="${s}" class="${filter && filter !== s ? 'off' : ''}">
+    legendEl.innerHTML = `<button type="button" class="mode ${statusMode ? 'on' : ''}" data-mode title="Colorear los apartamentos en la vista">Ver en la vista</button>` + Object.keys(STATUS).filter((s) => count[s]).map((s) => `
+      <button type="button" data-st="${s}" class="${filter && filter !== s ? 'off' : ''}">
         <span class="dot" style="background:${STATUS[s].css}"></span>${s} <b>${count[s]}</b></button>`).join('');
     legendEl.querySelector('[data-mode]').onclick = () => { statusMode = !statusMode; refresh(); buildLegend(); };
     legendEl.querySelectorAll('[data-st]').forEach((b) => {

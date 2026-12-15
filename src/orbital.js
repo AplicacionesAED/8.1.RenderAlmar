@@ -208,7 +208,9 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     ctx.drawImage(b.bmp, 0, 0, view.width, view.height); // ya viene recortada (Disponibilidad) y casi a este tamaño
     setCamera(i, centered() ? CROP[i] : null);
     state.angle = FRAMES[i];
-    info.textContent = `${FRAMES[i]}° · arrastra o usa ← →` + (state.loaded.size < N ? ` · cargando ${state.loaded.size}/${N}` : '');
+    // carga de las tomas: línea fina arriba (index.html dibuja #orbinfo con --p); el texto queda para lectores de pantalla
+    info.style.setProperty('--p', (state.loaded.size / N).toFixed(3)); info.classList.toggle('listo', state.loaded.size >= N);
+    info.textContent = `Vista a ${FRAMES[i]}°` + (state.loaded.size < N ? ` · cargando ${state.loaded.size} de ${N}` : '');
     return true;
   }
 
@@ -230,7 +232,11 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
   // aviso de giro (#spin-hint): se muestra al entrar y se oculta al primer giro o a los 6 s
   let hintTimer = null;
   const hideHint = () => { clearTimeout(hintTimer); document.body.classList.remove('spin-hint'); };
-  const showHint = () => { document.body.classList.add('spin-hint'); clearTimeout(hintTimer); hintTimer = setTimeout(hideHint, 6000); };
+  // una vez por visita: al volver a la sección ya no se repite
+  const showHint = () => {
+    if (sessionStorage.getItem('almar-giro')) return; sessionStorage.setItem('almar-giro', '1');
+    document.body.classList.add('spin-hint'); clearTimeout(hintTimer); hintTimer = setTimeout(hideHint, 5000);
+  };
   addEventListener('almar:disponibilidad', () => { if (state.active) showHint(); }); // al abrir la sección (showcase.js)
 
   // arrastrar en horizontal gira (vuelta completa); cada 12 px una foto (3°), como antes 4 px por grado
