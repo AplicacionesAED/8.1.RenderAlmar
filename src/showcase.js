@@ -6,7 +6,7 @@ import { leer } from './ruta.js';
 // Los textos marcados como provisionales esperan el contenido real de Almar.
 const ORB = (a) => `/orbital/ALMAR_ORBITAL_${String(a).padStart(3, '0')}.jpg?v=20261201`;
 const SECTIONS = [
-  ['inicio', 'Inicio'], ['nosotros', 'Nosotros'], ['ubicacion', 'Ubicación'], ['zonas', 'Zonas comunes'],
+  ['inicio', 'Inicio'], ['nosotros', 'Nosotros'], ['ubicacion', 'Ubicación'],
   ['unidades', 'Unidades'], ['disponibilidad', 'Disponibilidad'], ['contacto', 'Contacto'],
 ];
 const fmt = (n) => n.toLocaleString('es-CO', { maximumFractionDigits: 1 });
@@ -101,11 +101,10 @@ export function createShowcase({ setMode, units }) {
       secs.ubicacion.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
     };
   });
-  secs.zonas.innerHTML = `<div class="chip">Zonas comunes · <span class="tbd">pendiente: lista y renders de cada zona</span></div>`;
   secs.contacto.innerHTML = `
     <div class="split">
       <div class="split-text dark contact-left" style="--bg:url('${ORB(315)}')">
-        <p class="eyebrow">07 — Contacto</p>
+        <p class="eyebrow">06 — Contacto</p>
         <h2>Hablemos sobre tu próximo hogar.</h2>
         <p>Solicita información detallada del proyecto. <span class="tbd">Datos de contacto provisionales.</span></p>
         <dl class="contact-data"><dt>Correo</dt><dd>—</dd><dt>Sala de ventas</dt><dd>—</dd></dl>
@@ -137,12 +136,12 @@ export function createShowcase({ setMode, units }) {
     const torres = [...new Set(t.us.map((u) => almar.torres[u.t].nombre))].join(' y ');
     secs.unidades.innerHTML = `
       <div class="units-plan">
-        <p class="eyebrow">05 — Tipología · Tipo ${t.tipo}</p>
+        <p class="eyebrow">04 — Tipología · Tipo ${t.tipo}</p>
         <img src="${planUrl(u0)}" alt="Plano del apartamento ${u0.n}, tipo ${t.tipo}">
         <p class="note">*Plano ilustrativo · apartamento ${u0.n} de la ${almar.torres[u0.t].nombre}</p>
       </div>
       <aside class="units-card">
-        <p class="eyebrow">05 — Tipología</p>
+        <p class="eyebrow">04 — Tipología</p>
         <h2>Tipo ${t.tipo}</h2>
         <p class="sub-line">${range(t.us.map((u) => u.al))} habitaciones · ${range(t.us.map((u) => u.ba))} baños</p>
         <dl class="stats">

@@ -116,7 +116,7 @@
   #ui,#orbinfo,#list,#legend,#panel,#orbithint,#campanel{z-index:15}
   body:not(.sec-disponibilidad) #ui,body:not(.sec-disponibilidad) #list,body:not(.sec-disponibilidad) #legend,
   body:not(.sec-disponibilidad) #panel,body:not(.sec-disponibilidad) #orbithint,body:not(.sec-disponibilidad) #campanel{display:none!important}
-  body:not(.sec-disponibilidad):not(.sec-zonas) #orbinfo{display:none!important}
+  body:not(.sec-disponibilidad) #orbinfo{display:none!important}
   body.sec-disponibilidad #list{left:calc(var(--sb-w) + var(--sb-gap) * 2)}
   body.sb-closed.sec-disponibilidad #list{left:16px}
   /* Controles de la escena (lista, leyenda, ficha, cámara, hora) con el mismo vidrio oscuro de la barra */
@@ -209,8 +209,8 @@
         background:rgba(0,52,66,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
   .tabs button{font:inherit;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:none;border:0;border-radius:999px;padding:8px 16px;cursor:pointer}
   .tabs button.on{background:var(--sea)}
-  /* 04 Zonas comunes y 06 Disponibilidad: la escena con controles encima */
-  #sec-zonas,#sec-disponibilidad{pointer-events:none;background:none}
+  /* 05 Disponibilidad: la escena con controles encima */
+  #sec-disponibilidad{pointer-events:none;background:none}
   .chip,#dispo-tabs{pointer-events:auto;position:absolute;top:18px;left:50%;transform:translateX(-50%)}
   .chip{font-size:12px;color:#fff;padding:9px 16px;border-radius:999px;background:rgba(0,52,66,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
   body.sec-disponibilidad.units:not(.real) #ui{top:64px}
@@ -393,7 +393,7 @@
   #aviso-render,.int-aviso{position:fixed;left:12px;right:12px;bottom:8px;z-index:14;margin:0;text-align:center;font-family:var(--ui);font-size:11px;line-height:1.35;letter-spacing:.02em;color:rgba(255,255,255,.82);
     text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
   #aviso-render{display:none}
-  body.sec-disponibilidad #aviso-render,body.sec-zonas #aviso-render{display:block}
+  body.sec-disponibilidad #aviso-render{display:block}
   body.int-open #aviso-render{display:none!important}
   .int-aviso{position:absolute;bottom:10px}
   @media (max-width:760px){body.sec-disponibilidad.units #aviso-render{bottom:68px}}
@@ -457,7 +457,6 @@
 <section class="sec" id="sec-inicio" aria-label="Inicio"></section>
 <section class="sec" id="sec-nosotros" aria-label="Nosotros"></section>
 <section class="sec" id="sec-ubicacion" aria-label="Ubicación"></section>
-<section class="sec" id="sec-zonas" aria-label="Zonas comunes"></section>
 <section class="sec" id="sec-unidades" aria-label="Unidades"></section>
 <section class="sec" id="sec-disponibilidad" aria-label="Disponibilidad">
 </section>
