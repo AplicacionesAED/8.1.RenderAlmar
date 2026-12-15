@@ -42,9 +42,7 @@ export function openInterior(title, info, opc = {}) {
   box.className = 'int360';
   box.innerHTML = `
     <canvas></canvas>
-    <svg class="int-puntos"><defs><linearGradient id="int-flecha-g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/><stop offset=".65" stop-color="#fbf8f0"/><stop offset="1" stop-color="#efe8da"/>
-    </linearGradient></defs></svg>
+    <svg class="int-puntos"></svg>
     <div class="int-cab int-panel"><b>${title}</b><span class="int-sub">cargando…</span></div>
     <button class="int-x int-panel" type="button" aria-label="Cerrar">×</button>`;
   document.body.appendChild(box);
@@ -158,9 +156,6 @@ export function openInterior(title, info, opc = {}) {
       const et = box.querySelector(`.int-etiqueta[data-id="${g.dataset.id}"]`);
       g.style.display = ve ? '' : 'none'; if (et) et.style.display = ve ? '' : 'none';
       if (!ve) return;
-      // las lejanas (más de ~4 m) se atenúan hasta la mitad
-      const op = Math.max(0.5, Math.min(1, 1 - (z - 4) / 8)).toFixed(2);
-      g.style.opacity = op; if (et) et.style.setProperty('--d', op);
       // tamaño aparente acotado: ni diminuta al fondo ni gigante pegada a la cámara
       const anchoPx = Math.max(...xs) - Math.min(...xs);
       const k = anchoPx < 36 ? Math.min(2.6, 36 / anchoPx) : anchoPx > 70 ? Math.max(0.3, 70 / anchoPx) : 1;
@@ -208,7 +203,7 @@ export function openInterior(title, info, opc = {}) {
     actual = t; az = (t.vista ?? t.mira) * RAD; el = -0.12; fov = fovT = FOV_ENTRADA;
     sub.textContent = t.nombre;
     const NS = 'http://www.w3.org/2000/svg';
-    svg.querySelectorAll('.int-aro').forEach((x) => x.remove()); // los <defs> del degradado se conservan
+    svg.querySelectorAll('.int-aro').forEach((x) => x.remove());
     box.querySelectorAll('.int-etiqueta').forEach((x) => x.remove());
     for (const id of (t.saltos || []).filter((s) => tomas.some((x) => x.id === s))) {
       const o = tomas.find((x) => x.id === id);
