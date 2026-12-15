@@ -377,6 +377,25 @@
   #dock #panel button.p-primary:hover{background:var(--sea-2)!important}
   /* Matimbá Club con la misma paleta */
   .poi button{background:rgba(0,52,66,.78);border-color:rgba(205,178,126,.5)}
+  /* Matimbá Club: tarjeta con foto, de frente, clavada al terreno con su flecha */
+  .poi button.poi-tarjeta{display:flex;flex-direction:column;align-items:flex-start;width:200px;padding:0 0 11px;border-radius:14px;overflow:hidden;
+    text-transform:none;letter-spacing:0;white-space:normal;text-align:left;background:rgba(0,52,66,.86);border:1px solid rgba(205,178,126,.45);
+    box-shadow:0 14px 34px rgba(0,0,0,.35);transition:transform .2s ease,box-shadow .2s ease}
+  .poi button.poi-tarjeta:hover{transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,.42)}
+  .poi-tarjeta img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;margin-bottom:9px}
+  .poi-tarjeta .poi-k{padding:0 12px;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dorado-claro)}
+  .poi-tarjeta b{padding:2px 12px 0;font:400 19px/1.15 var(--serif);color:var(--sand)}
+  .poi-tarjeta .poi-ver{padding:4px 12px 0;font-size:11.5px;color:var(--sand);opacity:.75}
+  #club-gal img{height:auto;cursor:default} /* galería de la ficha del club (fotos de matimbaclub.com), sin ampliar */
+  /* flecha: línea dorada que baja de la tarjeta y termina en un punto con pulso sobre el lugar */
+  #poi-club i{position:relative;width:2px;height:40px;background:linear-gradient(var(--dorado-claro),rgba(205,178,126,.55))}
+  #poi-club i::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin:0 0 0 -6px;border:0;border-radius:50%;
+    background:var(--dorado-claro);box-shadow:0 0 0 3px rgba(0,52,66,.75),0 2px 6px rgba(0,0,0,.4)}
+  #poi-club i::before{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;
+    background:rgba(205,178,126,.55);animation:poi-pulso 2s ease-out infinite}
+  @keyframes poi-pulso{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}
+  @media (prefers-reduced-motion:reduce){#poi-club i::before{animation:none;opacity:0}}
+  @media (max-width:760px){.poi button.poi-tarjeta{width:150px;padding-bottom:9px}.poi-tarjeta b{font-size:16px}.poi-tarjeta .poi-ver{display:none}}
   @media (max-width:760px){
     body.sec-disponibilidad #sb-open{top:12px;left:12px}
     #dock{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62vh;border-radius:20px 20px 0 0!important;padding:8px 16px 16px;gap:10px;
@@ -415,13 +434,24 @@
 <div id="brand">Almar</div>
 <div id="orbinfo" class="glass"></div>
 <div id="poi-club" class="poi">
-  <button type="button" data-dlg="club-dlg" aria-haspopup="dialog">Matimbá Club</button><i></i>
+  <button type="button" class="poi-tarjeta" data-dlg="club-dlg" aria-haspopup="dialog">
+    <img src="/showcase/club_matimba.webp" alt="" width="560" height="350">
+    <span class="poi-k">A pocos minutos de Almar</span><b>Matimbá Club</b><span class="poi-ver">Conocer el club ›</span>
+  </button><i></i>
 </div>
 <dialog id="club-dlg" class="poi-dlg" aria-labelledby="club-dlg-t">
   <button type="button" class="poi-x" aria-label="Cerrar">×</button>
   <p class="poi-eyebrow">A pocos minutos de Almar · Barú – Cholón, Cartagena</p>
   <h3 id="club-dlg-t">Matimbá Club &amp; Suites</h3>
-  <div class="poi-gal" id="club-gal"></div>
+  <div class="poi-gal" id="club-gal">
+    <img src="/showcase/club_club-aereo.webp" alt="Vista aérea de Matimbá Club frente al mar" width="1120" height="630">
+    <img src="/showcase/club_club-piscina.webp" alt="Piscina del club" width="480" height="360" loading="lazy">
+    <img src="/showcase/club_beach-club-render.webp" alt="Beach Club" width="480" height="360" loading="lazy">
+    <img src="/showcase/club_suite-terraza.webp" alt="Terraza de una suite" width="480" height="360" loading="lazy">
+    <img src="/showcase/club_spa-piscina.webp" alt="Piscina del spa" width="480" height="360" loading="lazy">
+    <img src="/showcase/club_restaurante-plato.webp" alt="Restaurante frente al mar" width="480" height="360" loading="lazy">
+    <img src="/showcase/club_muelle-nautico.webp" alt="Muelle del club náutico" width="480" height="360" loading="lazy">
+  </div>
   <p>Club privado por invitación frente al mar, dentro de un parque natural en Barú – Cholón, pensado como un oasis para
     sus socios, familiares y amigos, con énfasis en la arquitectura, el interiorismo y la calidad del servicio.</p>
   <h4>Amenidades y servicios</h4>
