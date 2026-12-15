@@ -5,6 +5,8 @@ import geom from '../data/almar_units_geom.json';
 import l16 from '../data/l16_units_geom.json';
 import { interiorOf, openInterior } from './interior.js';
 import { escribirApto, limpiarApto } from './ruta.js';
+import { planoPropio } from './planos.js';
+import { zoomable } from './zoom.js';
 
 // Selector de apartamentos de la Torre 2 (Lote 21), portado de visor-oliv-3d (src/almar.js).
 // Datos de HubSpot (data/almar_units.json). Cada apartamento es un prisma delimitado (data/almar_units_geom.json),
@@ -28,7 +30,7 @@ export const STATUS = {
 const fmt = (n) => n.toLocaleString('es-CO', { maximumFractionDigits: 2 });
 const key = (u) => `${u.t}-${u.n}`; // los números se repiten entre torres
 const code = (u) => `Torre ${u.t} - ${u.n}`;
-const planUrl = (u) => (/^https?:/.test(u.p) ? u.p : `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`); // de HubSpot puede venir la dirección completa
+const planUrl = (u) => planoPropio(u.t, u.n) ?? (/^https?:/.test(u.p) ? u.p : `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`); // propio (planos.js), o el de HubSpot, que puede venir con la dirección completa
 
 // onPivot(centro, torre, cotaPiso): el apartamento elegido pasa a ser el punto de giro de la cámara; onPivot(null) lo suelta
 export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
@@ -128,9 +130,10 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
     if (plan) plan.onclick = (e) => {
       const box = document.createElement('div');
       box.className = 'lightbox';
-      box.innerHTML = `<img src="${e.target.src}" alt="${e.target.alt}">`;
-      box.onclick = () => box.remove();
+      box.innerHTML = `<img src="${e.target.src}" alt="${e.target.alt}"><button type="button" class="lightbox-x" aria-label="Cerrar">×</button>`;
+      box.onclick = (ev) => { if (ev.target === box || ev.target.closest('.lightbox-x')) box.remove(); }; // fuera del plano o ×
       document.body.appendChild(box);
+      zoomable(box.querySelector('img'));
     };
     if (int) document.getElementById('p-int').onclick = () => abrirInterior(u, null);
     document.getElementById('p-close').onclick = () => select(null);

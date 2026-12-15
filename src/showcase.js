@@ -1,6 +1,8 @@
 import almar from '../data/almar_units.json';
 import { leer } from './ruta.js';
 import { STATUS } from './units.js';
+import { planoPropio } from './planos.js';
+import { zoomable } from './zoom.js';
 
 // Presentación comercial: barra lateral flotante con secciones numeradas sobre la escena 3D.
 // Cada sección decide qué muestra la escena (órbita realista o modelo 3D) y qué capa de contenido va encima.
@@ -15,7 +17,7 @@ const range = (vals, unit = '') => {
   const lo = Math.min(...vals), hi = Math.max(...vals);
   return (lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`) + unit;
 };
-const planUrl = (u) => (/^https?:/.test(u.p) ? u.p : `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`); // de HubSpot puede venir la dirección completa
+const planUrl = (u) => planoPropio(u.t, u.n) ?? (/^https?:/.test(u.p) ? u.p : `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`); // propio (planos.js), o el de HubSpot, que puede venir con la dirección completa
 
 export function createShowcase({ setMode, units }) {
   // Tipologías a partir de las unidades de HubSpot: rangos de áreas, habitaciones y baños por tipo (se calculan aquí,
@@ -133,7 +135,7 @@ export function createShowcase({ setMode, units }) {
 
   function renderUnidades() {
     const t = TIPOS.find((x) => x.tipo === tipo) ?? TIPOS[0];
-    const u0 = t.us.find((u) => u.t === 2) ?? t.us[0];
+    const u0 = t.us.find((u) => planoPropio(u.t, u.n)) ?? t.us.find((u) => u.t === 2) ?? t.us[0]; // primero el plano propio
     const torres = [...new Set(t.us.map((u) => almar.torres[u.t].nombre))].join(' y ');
     secs.unidades.innerHTML = `
       <div class="units-plan">
@@ -160,6 +162,8 @@ export function createShowcase({ setMode, units }) {
         <button type="button" class="cta solid" data-ask="${t.tipo}">Solicitar información</button>
         <button type="button" class="cta ghost" data-ver-tipo="${t.tipo}">Ver disponibilidad</button>
       </aside>`;
+    zoomable(secs.unidades.querySelector('.units-plan img'));
+    secs.unidades.querySelector('.zoom-caja').insertAdjacentHTML('beforeend', '<span class="zoom-pista">Rueda: recorrer · Ctrl + rueda o doble clic: acercar</span>');
     secs.unidades.querySelector('[data-ask]').onclick = () => {
       form.mensaje.value = `Me interesa la tipología ${t.tipo}.`;
       go('contacto');
