@@ -41,7 +41,9 @@ const fixed = () => document.body.classList.contains('sec-inicio');
 // fotograma se muestra un rectángulo de RECORTE (fracción del ancho y del alto, misma proporción que la foto) centrado
 // en CENTRO, sin salirse de la imagen. La cámara 3D usa el mismo rectángulo (setViewOffset). Inicio queda sin recorte.
 const CENTRO = [-15.36, 55.77, -22.14]; // punto medio entre las dos torres (coordenadas de la escena)
-const RECORTE = 0.8;                    // fracción visible; 0.8 = zoom 1,25x
+// 15-dic-2026, pedido del usuario: sin zoom en Disponibilidad (se ve igual de amplio que Inicio); con 1 el recorte es la
+// foto completa y el proyecto ya no queda centrado al girar
+const RECORTE = 1;                      // fracción visible; 0.8 = zoom 1,25x
 const centered = () => document.body.classList.contains('sec-disponibilidad');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // origen del recorte (fracción de la imagen) para cada fotograma: CENTRO proyectado con la pose calibrada
