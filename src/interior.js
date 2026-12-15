@@ -117,8 +117,12 @@ export function openInterior(title, info, opc = {}) {
       // puerta cerca (hasta 2,6 m): la flecha va en la puerta y la cruza; lejos: va en el piso a 2,2 m de la cámara,
       // sobre la recta hacia la puerta (el primer tramo de la ruta del plano), así no se aplasta ni queda tras un muro
       const lejos = largo > 2.6;
-      const bx = lejos ? cx / largo * 2.2 : cx, by = lejos ? cy / largo * 2.2 : cy;
-      const dr = lejos ? null : (actual.dirs || {})[o.id];
+      // cámara en el umbral (marca a menos de 1,2 m, casi debajo): la flecha va 1,8 m adelante, por la puerta o hacia el destino
+      const encima = largo < 1.2;
+      const dd = [o.p[0] - actual.p[0], o.p[1] - actual.p[1]], ld = Math.hypot(dd[0], dd[1]) || 1;
+      const ve2 = encima ? ((actual.dirs || {})[o.id] || [dd[0] / ld, dd[1] / ld]) : null;
+      const bx = encima ? ve2[0] * 1.8 : lejos ? cx / largo * 2.2 : cx, by = encima ? ve2[1] * 1.8 : lejos ? cy / largo * 2.2 : cy;
+      const dr = encima ? ve2 : lejos ? null : (actual.dirs || {})[o.id];
       const fx = dr ? dr[0] : cx / largo, fy = dr ? dr[1] : cy / largo, rx = -fy, ry = fx; // avance y costado de la flecha
       const punto = (a, b) => pant([bx + rx * a + fx * b, by + ry * a + fy * b, -1.70]); // a: costado, b: avance
       const z = bx * e.f[0] + by * e.f[1] - 1.70 * e.f[2];
@@ -126,7 +130,7 @@ export function openInterior(title, info, opc = {}) {
       // redondeados; así el trazo se ve en perspectiva y queda pintado en el piso
       // la flecha se corre hacia atrás unos 55 cm para que quede en el piso delante de la puerta (no encima del
       // vidrio o de la hoja): la punta apunta al vano pero el cuerpo se lee acostado en el piso
-      const atras = lejos ? 0 : dr ? 0.1 : Math.min(0.55, largo * 0.5);
+      const atras = lejos || encima ? 0 : dr ? 0.1 : Math.min(0.55, largo * 0.5);
       const w2 = 0.45, a0 = -0.2 - atras, a1 = 0.28 - atras, t = 0.07;
       const chevron = () => {
         const e1 = [-w2, a0], vt = [0, a1], e2 = [w2, a0];
