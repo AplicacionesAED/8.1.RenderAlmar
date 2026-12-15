@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import topRoles from '../data/top_roles.json';
-import { createUnits } from './units.js';
+import almar from '../data/almar_units.json';
+import { createUnits, STATUS } from './units.js';
 import { createOrbital } from './orbital.js';
 import { createShowcase } from './showcase.js';
 
@@ -19,6 +20,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 5000);
 camera.layers.enable(1); // capa 1: prismas de apartamentos
+
+// Unidades en vivo de HubSpot (server.js, /api/unidades) mientras cargan los modelos. Si no responde en 4 s o falla, se
+// queda la copia de data/almar_units.json. Se reemplaza la lista en el mismo objeto que importan units.js y showcase.js.
+const vivo = fetch('/api/unidades', { signal: AbortSignal.timeout(4000) })
+  .then((r) => (r.ok ? r.json() : null)).then((d) => (Array.isArray(d?.unidades) && d.unidades.length ? d.unidades : null))
+  .catch(() => null);
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const load = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
@@ -65,6 +72,9 @@ let busyUntil = 0;
 const invalidate = () => { busyUntil = performance.now() + 500; };
 for (const ev of ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'click', 'wheel', 'resize']) addEventListener(ev, invalidate, { passive: true });
 
+const enVivo = await vivo;
+// un estado de HubSpot que la página no conoce se muestra como No Disponible (no se ofrece por error)
+if (enVivo) almar.unidades.splice(0, almar.unidades.length, ...enVivo.map((u) => (STATUS[u.s] ? u : { ...u, s: 'No Disponible' })));
 const units = createUnits({ scene, camera, canvas });
 let customLayout = null; // la órbita fija su propio rectángulo con la proporción de las fotos
 const orbital = createOrbital({

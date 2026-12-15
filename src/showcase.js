@@ -15,15 +15,15 @@ const range = (vals, unit = '') => {
   const lo = Math.min(...vals), hi = Math.max(...vals);
   return (lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`) + unit;
 };
-const planUrl = (u) => `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`;
-
-// Tipologías a partir de las unidades de HubSpot: rangos de áreas, habitaciones y baños por tipo
-const TIPOS = Object.values(almar.unidades.reduce((acc, u) => {
-  (acc[u.tipo] ??= { tipo: u.tipo, us: [] }).us.push(u);
-  return acc;
-}, {})).sort((a, b) => a.tipo.localeCompare(b.tipo));
+const planUrl = (u) => (/^https?:/.test(u.p) ? u.p : `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`); // de HubSpot puede venir la dirección completa
 
 export function createShowcase({ setMode, units }) {
+  // Tipologías a partir de las unidades de HubSpot: rangos de áreas, habitaciones y baños por tipo (se calculan aquí,
+  // después de que main.js cargó las unidades en vivo)
+  const TIPOS = Object.values(almar.unidades.filter((u) => u.tipo).reduce((acc, u) => {
+    (acc[u.tipo] ??= { tipo: u.tipo, us: [] }).us.push(u);
+    return acc;
+  }, {})).sort((a, b) => a.tipo.localeCompare(b.tipo));
   const sb = document.getElementById('sb');
   const nav = sb.querySelector('nav');
   const secs = Object.fromEntries(SECTIONS.map(([id]) => [id, document.getElementById(`sec-${id}`)]));

@@ -28,7 +28,7 @@ export const STATUS = {
 const fmt = (n) => n.toLocaleString('es-CO', { maximumFractionDigits: 2 });
 const key = (u) => `${u.t}-${u.n}`; // los números se repiten entre torres
 const code = (u) => `Torre ${u.t} - ${u.n}`;
-const planUrl = (u) => `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`;
+const planUrl = (u) => (/^https?:/.test(u.p) ? u.p : `${almar.planBase}${almar.torres[u.t].carpeta}${u.p}`); // de HubSpot puede venir la dirección completa
 
 // onPivot(centro, torre, cotaPiso): el apartamento elegido pasa a ser el punto de giro de la cámara; onPivot(null) lo suelta
 export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
