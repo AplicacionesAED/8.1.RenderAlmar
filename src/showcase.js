@@ -163,7 +163,7 @@ export function createShowcase({ setMode, units }) {
         <button type="button" class="cta ghost" data-ver-tipo="${t.tipo}">Ver disponibilidad</button>
       </aside>`;
     zoomable(secs.unidades.querySelector('.units-plan img'));
-    secs.unidades.querySelector('.zoom-caja').insertAdjacentHTML('beforeend', '<span class="zoom-pista">Rueda: recorrer · Ctrl + rueda o doble clic: acercar</span>');
+    secs.unidades.querySelector('.zoom-caja').insertAdjacentHTML('beforeend', '<span class="zoom-pista">Rueda o doble clic: acercar · arrastrar: mover</span>');
     secs.unidades.querySelector('[data-ask]').onclick = () => {
       form.mensaje.value = `Me interesa la tipología ${t.tipo}.`;
       go('contacto');

@@ -88,11 +88,11 @@
   .zoom-ctl button{width:34px;height:34px;padding:0;border-radius:8px;border:1px solid rgba(0,52,66,.2);background:rgba(255,255,255,.94);
     color:#003442;font:500 18px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
   .zoom-ctl button:hover{background:#fff;border-color:rgba(0,52,66,.45)}
-  /* Unidades: el plano ocupa el ancho de su columna sin deformarse; si es más alto que la pantalla se recorre con la rueda */
-  .units-plan .zoom-caja{width:100%;max-width:860px;height:calc(100vh - 140px);border-radius:6px;background:#fff;box-shadow:0 18px 40px rgba(0,0,0,.1)}
-  .units-plan .zoom-caja img{width:100%;height:auto;max-width:none;max-height:none;filter:none}
-  .zoom-pista{position:absolute;left:10px;bottom:10px;padding:5px 9px;border-radius:6px;background:rgba(0,52,66,.78);color:#fff;font:12px/1.3 var(--ui);pointer-events:none}
-  @media (max-width:760px){.units-plan .zoom-caja{height:70vh}.zoom-pista{display:none}}
+  /* Unidades: el plano se ve completo (cabe en la pantalla, sin recorrerlo); el zoom acerca dentro de su mismo recuadro */
+  .units-plan .zoom-caja{border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.12)}
+  .units-plan .zoom-caja img{filter:none}
+  .zoom-pista{position:absolute;left:10px;right:56px;bottom:10px;width:max-content;max-width:calc(100% - 66px);padding:5px 9px;border-radius:6px;background:rgba(0,52,66,.78);color:#fff;font:12px/1.3 var(--ui);pointer-events:none}
+  @media (max-width:760px){.zoom-pista{display:none}}
   .lightbox{cursor:default}
   .lightbox-x{position:fixed;top:16px;right:16px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,52,66,.85);color:#fff;font-size:22px;cursor:pointer}
   /* Interior 360 del apartamento (src/interior.js): mismo diseño que el visor de RENDER_360_APTO, solo vista realista */
