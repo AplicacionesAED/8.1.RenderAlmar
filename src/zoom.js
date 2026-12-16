@@ -1,7 +1,6 @@
-// Zoom sobre una imagen en su mismo sitio (planos). La caja puede ser más baja que la imagen (planos altos mostrados al
-// ancho disponible, sin deformarlos): entonces la rueda del mouse baja y sube por el plano, y Ctrl + rueda acerca hacia el
-// punto señalado. Si la imagen cabe entera en la caja, la rueda acerca directamente. También: pellizco, arrastrar para
-// moverse, doble clic para acercar o volver, y los botones + − ↺. La imagen no se sale de la caja ni deja huecos.
+// Zoom sobre una imagen en su mismo sitio (planos). Solo zoom y arrastre (16-dic-2026, pedido del usuario: sin scroll):
+// la rueda del mouse (o el pellizco) acerca y aleja hacia el punto señalado y arrastrar mueve la imagen ampliada.
+// También doble clic para acercar o volver, y los botones + − ↺. La imagen no se sale de la caja ni deja huecos.
 // Fluidez (15-dic-2026, pedido del usuario: "es brusco"): rueda, botones y doble clic fijan un destino y la imagen llega a
 // él con una curva suave, cuadro a cuadro; arrastrar y pellizcar siguen al dedo sin retraso.
 const MAX = 6;
@@ -48,9 +47,7 @@ export function zoomable(img) {
   caja.addEventListener('wheel', (e) => {
     e.preventDefault();
     const f = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? caja.clientHeight : 1; // líneas o páginas a píxeles
-    const [, h, , ih] = medidas();
-    if (!e.ctrlKey && ih * meta.s > h + 1) { meta.y -= e.deltaY * f; meta.x -= e.deltaX * f; } // plano más alto que la caja
-    else zoomEn(meta.s * Math.exp(-e.deltaY * f * (e.ctrlKey ? 0.004 : 0.0015)), ...punto(e)); // Ctrl + rueda o pellizco del touchpad
+    zoomEn(meta.s * Math.exp(-e.deltaY * f * (e.ctrlKey ? 0.004 : 0.0015)), ...punto(e)); // rueda, o pellizco del touchpad (Ctrl)
     animar();
   }, { passive: false });
   caja.addEventListener('dblclick', (e) => {
