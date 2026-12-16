@@ -35,7 +35,7 @@ const planUrl = (u) => planoPropio(u.t, u.n) ?? (/^https?:/.test(u.p) ? u.p : `$
 // onPivot(centro, torre, cotaPiso): el apartamento elegido pasa a ser el punto de giro de la cámara; onPivot(null) lo suelta
 export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   const hub1 = (n) => almar.unidades.find((u) => u.t === 1 && u.n === n);
-  const t1 = l16.units.map((a) => ({ t: 1, n: a.n, f: a.f, s: hub1(a.n)?.s ?? 'Pendiente', tipo: hub1(a.n)?.tipo, al: hub1(a.n)?.al, g: a.g, geo: a,
+  const t1 = l16.units.map((a) => ({ t: 1, n: a.n, f: a.f, s: hub1(a.n)?.s ?? 'Pendiente', tipo: hub1(a.n)?.tipo, g: a.g, geo: a,
     area: (a.u[1] - a.u[0]) * (a.w[1] - a.w[0]) }));
   const units = [...almar.unidades.filter((u) => u.t === TOWER), ...t1];
   const listEl = document.getElementById('list');
@@ -44,7 +44,6 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
 
   let active = false, selected = null, hovered = null, filter = null, statusMode = false, torre = TOWER; // torre: pestaña de la lista
   let tipoF = null; // tipología marcada desde Unidades ("Ver disponibilidad"): solo esos apartamentos en la vista
-  let habF = null; // filtro por número de habitaciones (fichas de la leyenda)
 
   // Un prisma por apartamento (rectángulo con su terraza, de la losa del piso a la del siguiente)
   const group = new THREE.Group();
@@ -90,11 +89,11 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   }
 
   const shown = (u) => !filter || filter === u.s;
-  const enTipo = (u) => (!tipoF || u.tipo === tipoF) && (!habF || u.al === habF);
+  const enTipo = (u) => !tipoF || u.tipo === tipoF;
   function refresh() {
     for (const { u, mesh, edges, mat } of meshes.values()) {
       const isSel = selected === u, isHov = hovered === u;
-      const marca = statusMode || tipoF || habF; // estados en la vista, o la tipología / habitaciones marcadas
+      const marca = statusMode || tipoF; // estados en la vista, o la tipología marcada
       const on = marca ? (shown(u) && enTipo(u)) || isSel : isSel || isHov;
       mat.color.setHex(isHov && !marca && !isSel ? 0x7fd0ff : STATUS[u.s].hex);
       mat.opacity = on ? (isSel ? 0.7 : isHov ? 0.8 : marca ? 0.5 : 0.35) : 0;
@@ -184,19 +183,13 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
   function buildLegend() {
     const count = {};
     units.forEach((u) => { count[u.s] = (count[u.s] ?? 0) + 1; });
-    const habs = [...new Set(units.map((u) => u.al).filter(Boolean))].sort((a, b) => a - b);
-    const filaHab = habs.length > 1 ? `<div class="hab-fila"><span>Habitaciones</span>${[null, ...habs].map((h) => `
-      <button type="button" data-hab="${h ?? ''}" class="${habF === h ? 'on' : ''}" aria-pressed="${habF === h}">${h ?? 'Todas'}</button>`).join('')}</div>` : '';
-    legendEl.innerHTML = filaHab + (tipoF ? `<button type="button" class="mode on" data-tipo title="Quitar la marca de la tipología">Tipo ${tipoF} <span aria-hidden="true">×</span></button>` : '') +
+    legendEl.innerHTML = (tipoF ? `<button type="button" class="mode on" data-tipo title="Quitar la marca de la tipología">Tipo ${tipoF} <span aria-hidden="true">×</span></button>` : '') +
       `<button type="button" class="mode ${statusMode ? 'on' : ''}" data-mode title="Colorear los apartamentos en la vista">Ver en la vista</button>` + Object.keys(STATUS).filter((s) => count[s]).map((s) => `
       <button type="button" data-st="${s}" class="${filter && filter !== s ? 'off' : ''}">
         <span class="dot" style="background:${STATUS[s].css}"></span>${s} <b>${count[s]}</b></button>`).join('');
     legendEl.querySelector('[data-mode]').onclick = () => { statusMode = !statusMode; refresh(); buildLegend(); };
     const qt = legendEl.querySelector('[data-tipo]');
     if (qt) qt.onclick = () => { tipoF = null; buildList(); buildLegend(); refresh(); };
-    legendEl.querySelectorAll('[data-hab]').forEach((b) => {
-      b.onclick = () => { habF = Number(b.dataset.hab) || null; buildList(); buildLegend(); refresh(); };
-    });
     legendEl.querySelectorAll('[data-st]').forEach((b) => {
       b.onclick = () => {
         filter = filter === b.dataset.st ? null : b.dataset.st;
@@ -214,7 +207,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const cand = [...meshes.values()].filter((x) => x.u.t !== hiddenT && (!(statusMode || tipoF || habF) || (shown(x.u) && enTipo(x.u)) || selected === x.u));
+    const cand = [...meshes.values()].filter((x) => x.u.t !== hiddenT && (!(statusMode || tipoF) || (shown(x.u) && enTipo(x.u)) || selected === x.u));
     const hit = ray.intersectObjects(cand.map((x) => x.mesh), false)[0];
     return hit ? hit.object.userData.unit : null;
   }
