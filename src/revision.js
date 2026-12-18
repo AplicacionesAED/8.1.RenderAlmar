@@ -21,7 +21,8 @@ const pedir = async (ruta, opc = {}) => {
 const planoDe = (img) => { const u = new URL(img.currentSrc || img.src, location.href); return u.origin === location.origin ? u.pathname : u.href; };
 const version = () => (document.querySelector('script[type="module"][src]')?.src.split('/').pop() ?? 'dev');
 
-export async function iniciarRevision() {
+// exterior: API de la órbita (orbital.js, revision) para los pines sobre la vista exterior
+export async function iniciarRevision({ exterior = null } = {}) {
   // entrada con el enlace: la clave pasa a la cookie y sale de la dirección
   const q = new URLSearchParams(location.search), token = q.get('rev');
   if (token) {
@@ -54,7 +55,7 @@ export async function iniciarRevision() {
   const mira = document.createElement('div');
   mira.id = 'rev-mira';
   mira.hidden = true;
-  mira.innerHTML = '<p>Haz clic sobre el punto del interior 360 o del plano · <kbd>Esc</kbd> cancela</p>';
+  mira.innerHTML = '<p>Haz clic sobre el punto: vista exterior, interior 360 o plano · <kbd>Esc</kbd> cancela</p>';
   document.body.append(mira);
   function colocar(on) {
     mira.hidden = !on;
@@ -81,7 +82,14 @@ export async function iniciarRevision() {
       const [t, n] = (img.dataset.apto || '').split('-').map(Number);
       return formulario({ vista: 'plano', torre: t || null, apto: n || null, plano: planoDe(img), pos }, ponerMarca(e.clientX, e.clientY));
     }
-    aviso('Por ahora las observaciones van sobre el interior 360 o sobre un plano');
+    if (exterior?.activo() && bajo.some((x) => x.id === 'c')) {
+      const p = exterior.punto(e.clientX, e.clientY);
+      if (!p) return aviso('Haz clic sobre el edificio o el terreno');
+      const marca = ponerMarca(e.clientX, e.clientY);
+      const captura = await reducir(exterior.captura());
+      return formulario({ vista: 'exterior', pos: { x: p[0], y: p[1], z: p[2], angulo: exterior.angulo() }, captura }, marca);
+    }
+    aviso('Las observaciones van sobre la vista exterior (Disponibilidad), el interior 360 o un plano');
   });
   const ponerMarca = (x, y) => {
     const m = Object.assign(document.createElement('div'), { className: 'rev-pin nuevo' });
@@ -89,9 +97,9 @@ export async function iniciarRevision() {
     document.body.append(m); return m;
   };
   // captura reducida (1280 px de ancho como máximo) de lo que se ve en el interior
-  async function capturar(api) {
+  const capturar = async (api) => reducir(await api.captura());
+  async function reducir(url) {
     try {
-      const url = await api.captura();
       const im = new Image(); im.src = url; await im.decode();
       const k = Math.min(1, 1280 / im.width), c = document.createElement('canvas');
       c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
@@ -130,6 +138,7 @@ export async function iniciarRevision() {
   }
   const contexto = (o) => {
     const apto = o.apto ? `Torre ${o.torre} · ${o.apto}` : '';
+    if (o.vista === 'exterior') return `vista exterior · ${o.pos.angulo}°`;
     if (o.vista === 'interior') return [apto, o.toma ? `interior: ${o.toma.replace(/_/g, ' ')}` : 'interior'].filter(Boolean).join(' · ');
     return [apto, 'plano'].filter(Boolean).join(' · ');
   };
@@ -177,10 +186,36 @@ export async function iniciarRevision() {
       b.style.left = `${x}px`; b.style.top = `${y}px`;
     });
   }
+  // exterior: capa fija sobre la órbita; la oclusión (¿lo tapa el modelo?) se guarda por pin y toma
+  const capaExt = Object.assign(document.createElement('div'), { id: 'rev-capa-ext', className: 'rev-capa' });
+  document.body.append(capaExt);
+  const tapado = new Map();
+  function pinesExterior() {
+    if (!exterior) return;
+    const on = exterior.activo(), ang = exterior.angulo();
+    const aqui = on ? lista.filter((o) => o.vista === 'exterior' && visibles(o)) : [];
+    const firma = aqui.map((o) => o.id + o.estado).join();
+    if (capaExt.dataset.firma !== firma) { capaExt.replaceChildren(...aqui.map(pin)); capaExt.dataset.firma = firma; }
+    capaExt.querySelectorAll('.rev-pin').forEach((b) => {
+      const o = aqui.find((x) => x.id === Number(b.dataset.id)), p = [o.pos.x, o.pos.y, o.pos.z];
+      const k = `${o.id}|${ang}`;
+      if (!tapado.has(k)) tapado.set(k, !exterior.visible(p));
+      const s = tapado.get(k) ? null : exterior.proyectar(p);
+      b.style.display = s ? '' : 'none';
+      if (s) { b.style.left = `${s[0]}px`; b.style.top = `${s[1]}px`; }
+    });
+  }
+  if (exterior) {
+    exterior.alDibujar = pinesExterior;
+    addEventListener('almar:seccion', pinesExterior);
+    addEventListener('resize', pinesExterior);
+  }
+
   function pintarTodo() {
     const activas = lista.filter((o) => ['abierta', 'en_revision'].includes(o.estado)).length;
     barra.querySelector('[data-a="lista"] b').textContent = activas;
     pinesInterior();
+    pinesExterior();
     document.querySelectorAll('.zoom-caja').forEach(pinesPlano);
     if (!panel.hidden && !detalle) pintarLista();
   }
@@ -211,6 +246,7 @@ export async function iniciarRevision() {
     if (id) verDetalle(id); else { detalle = null; pintarLista(); recargar(); }
   }
   const enEstaVista = (o) => {
+    if (o.vista === 'exterior') return !!exterior?.activo();
     if (o.vista === 'interior') return !!interior && `${o.torre}-${o.apto}` === interior.clave && o.toma === interior.toma();
     return [...document.querySelectorAll('.zoom-caja img')].some((i) => planoDe(i) === o.plano);
   };
@@ -226,7 +262,8 @@ export async function iniciarRevision() {
         <span class="rev-txt">${esc(o.texto)}</span>
         <span class="rev-meta">${esc(o.autor)}${o.empresa ? ` · ${esc(o.empresa)}` : ''} · ${fecha(o.creado)}<br>${esc(contexto(o))}${o.respuestas ? ` · ${o.respuestas} respuesta${o.respuestas > 1 ? 's' : ''}` : ''}</span>
       </button></li>`).join('') || '<li class="rev-vacio">No hay observaciones con este filtro.</li>'}</ol>
-      ${gestor ? '<a class="rev-admin" href="/revision/" target="_blank" rel="noopener">Enlaces de revisores ›</a>' : ''}`;
+      ${gestor ? `<p class="rev-pie"><a class="rev-exportar" href="${API}/exportar.xlsx?estado=${filtro.estado}" download>Exportar a Excel</a>
+        <a class="rev-admin" href="/revision/" target="_blank" rel="noopener">Enlaces de revisores ›</a></p>` : ''}`;
     panel.querySelector('[data-f="estado"]').value = filtro.estado;
     panel.querySelector('[data-f="estado"]').onchange = (e) => { filtro.estado = e.target.value; pintarTodo(); pintarLista(); };
     panel.querySelector('[data-f="aqui"]').onchange = (e) => { filtro.aqui = e.target.checked; pintarLista(); };
@@ -266,6 +303,12 @@ export async function iniciarRevision() {
   }
   // lleva al punto: el interior 360 en su toma mirando al pin, o el plano del apartamento ampliado
   function irA(o) {
+    if (o.vista === 'exterior') {
+      if (!exterior) return;
+      if (!exterior.activo()) { interior && document.querySelector('.int360 .int-x')?.click(); location.hash = '#disponibilidad'; }
+      setTimeout(() => exterior.irA(o.pos.angulo), 300); // la sección abre la órbita; luego se gira a la toma del pin
+      return;
+    }
     if (o.vista === 'interior') {
       const clave = `${o.torre}-${o.apto}`;
       if (interior && interior.clave === clave) {

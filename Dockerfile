@@ -14,6 +14,6 @@ ENV NODE_ENV=production PORT=80
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
-COPY server.js revision-api.js ./
+COPY server.js revision-api.js xlsx.js ./
 EXPOSE 80
 CMD ["node", "server.js"]

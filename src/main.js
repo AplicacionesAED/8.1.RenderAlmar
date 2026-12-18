@@ -111,7 +111,7 @@ document.getElementById('load').style.opacity = 0;
 setTimeout(() => document.getElementById('load').remove(), 700);
 window.__scene = { THREE, scene, camera, renderer, setMode, towers: { t1: l16, t2: l21 }, orbital };
 requestAnimationFrame(frame);
-iniciarRevision(); // observaciones de revisión: solo con enlace de revisor (revision.js)
+iniciarRevision({ exterior: orbital.revision }); // observaciones de revisión: solo con enlace de revisor (revision.js)
 
 // Medición en equipos reales: abrir con ?fps para ver fluidez, carga y carga gráfica en pantalla.
 if (new URLSearchParams(location.search).has('fps')) {

@@ -566,7 +566,11 @@
   .rev-resp{margin-top:14px;display:flex;flex-direction:column;gap:8px}
   .rev-resp label{display:flex;flex-direction:column;font-size:11.5px}
   .rev-resp button{align-self:flex-end}
-  .rev-admin{display:inline-block;margin-top:18px;color:var(--dorado-claro);font-size:12.5px}
+  .rev-pie{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .rev-admin{color:var(--dorado-claro);font-size:12.5px}
+  .rev-exportar{padding:8px 14px;border-radius:999px;background:var(--sea);color:#fff;text-decoration:none;font-size:12.5px}
+  #rev-capa-ext{position:fixed;z-index:13}
+  body:not(.sec-disponibilidad) #rev-capa-ext,body.int-open #rev-capa-ext{display:none}
   .rev-cargando{opacity:.7}
   .rev-aviso{position:fixed;z-index:75;left:50%;top:64px;transform:translateX(-50%);margin:0;padding:9px 16px;border-radius:999px;background:#fff;color:var(--deep);font:13px var(--ui);box-shadow:0 10px 30px rgba(0,0,0,.25)}
   body.revision .int-cab{top:64px}

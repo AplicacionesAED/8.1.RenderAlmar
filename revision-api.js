@@ -7,6 +7,7 @@
 // Base de datos: Postgres de la variable DATABASE_URL; las tablas se crean solas al arrancar.
 import pg from 'pg';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { xlsx } from './xlsx.js';
 
 const DB = process.env.DATABASE_URL || '';
 const CLAVE_ADMIN = process.env.REVISION_ADMIN || '';
@@ -14,11 +15,14 @@ const pool = DB ? new pg.Pool({ connectionString: DB, max: 5 }) : null;
 const COOKIE = 'almar_rev';
 const MAX_CUERPO = 3 * 1024 * 1024; // la captura del interior va dentro (JPEG reducido)
 const MAX_CAPTURA = 1.5 * 1024 * 1024;
-const VISTAS = ['interior', 'plano'];
+const VISTAS = ['interior', 'plano', 'exterior'];
 const CATEGORIAS = ['render', 'geometria', 'acabado', 'dato', 'texto', 'otro'];
 const PRIORIDADES = ['baja', 'media', 'alta'];
 const ESTADOS = ['abierta', 'en_revision', 'resuelta', 'descartada'];
 const ROLES = ['revisor', 'gestor'];
+const CAT_NOMBRE = { render: 'Render / imagen', geometria: 'Geometría / medidas', acabado: 'Acabado / material', dato: 'Dato comercial', texto: 'Texto', otro: 'Otro' };
+const PRIO_NOMBRE = { baja: 'Baja', media: 'Media', alta: 'Alta' };
+const ESTADO_NOMBRE = { abierta: 'Abierta', en_revision: 'En revisión', resuelta: 'Resuelta', descartada: 'Descartada' };
 
 const hash = (t) => createHash('sha256').update(t).digest('hex');
 const claveAdmin = () => hash(`almar-admin:${CLAVE_ADMIN}`); // lo que lleva la cookie del gestor que entra con la clave
@@ -91,6 +95,10 @@ function validarPos(vista, pos) {
   const n = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
   if (vista === 'interior' && n(pos.yaw, -10, 10) && n(pos.pitch, -2, 2)) return { yaw: pos.yaw, pitch: pos.pitch };
   if (vista === 'plano' && n(pos.x, 0, 1) && n(pos.y, 0, 1)) return { x: pos.x, y: pos.y };
+  // exterior: punto del modelo en coordenadas de la escena y ángulo de la toma de la órbita
+  if (vista === 'exterior' && n(pos.x, -5000, 5000) && n(pos.y, -5000, 5000) && n(pos.z, -5000, 5000) && n(pos.angulo, 0, 360)) {
+    return { x: pos.x, y: pos.y, z: pos.z, angulo: pos.angulo };
+  }
   return null;
 }
 
@@ -202,6 +210,31 @@ export async function revision(req, res, url) {
           cambia ? [id, yo.nombre, cambia] : [id, yo.nombre]);
         return json(res, 201, { ok: true }), true;
       }
+    }
+
+    // --- exportar a Excel (solo gestores), con el filtro de estado del panel
+    if (r[0] === 'exportar.xlsx' && m === 'GET') {
+      if (!gestor) return json(res, 403, { error: 'Solo gestores' }), true;
+      const f = url.searchParams.get('estado') || 'todas';
+      const cond = f === 'activas' ? "WHERE o.estado IN ('abierta','en_revision')" : ESTADOS.includes(f) ? 'WHERE o.estado = $1' : '';
+      const { rows } = await pool.query(`SELECT ${CAMPOS}, (SELECT r.texto FROM respuestas r WHERE r.observacion_id = o.id AND r.texto IS NOT NULL
+        ORDER BY r.creado DESC LIMIT 1) AS ultima FROM observaciones o ${cond} ORDER BY o.id`, ESTADOS.includes(f) ? [f] : []);
+      const base = origen(req), dia = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
+      const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hour12: false });
+      const ubic = (o) => (o.vista === 'exterior' ? `Vista exterior ${o.pos.angulo}°` : o.vista === 'interior' ? `Interior · ${(o.toma || '').replace(/_/g, ' ')}` : 'Plano');
+      const enlace = (o) => (o.vista === 'exterior' ? `${base}/#disponibilidad` : o.apto
+        ? `${base}/#disponibilidad/torre-${o.torre}/${o.apto}${o.vista === 'interior' && o.toma ? `/${o.toma}` : ''}` : `${base}/`);
+      const archivo = xlsx('Observaciones', [
+        ['N°', 6], ['Fecha', 11], ['Hora', 7], ['Autor', 20], ['Empresa', 18], ['Vista', 22], ['Torre', 7], ['Apto', 7],
+        ['Observación', 60], ['Categoría', 18], ['Prioridad', 10], ['Estado', 12], ['Respuestas', 11], ['Última respuesta', 45],
+        ['Actualizado por', 18], ['Captura', 40], ['Dónde', 40],
+      ], rows.map((o) => [o.id, dia.format(o.creado), hora.format(o.creado), o.autor, o.empresa || '', ubic(o), o.torre ?? '', o.apto ?? '',
+        o.texto, CAT_NOMBRE[o.categoria] || o.categoria, PRIO_NOMBRE[o.prioridad] || o.prioridad, ESTADO_NOMBRE[o.estado] || o.estado,
+        o.respuestas, o.ultima || '', o.actualizado_por || '', o.captura ? `${base}/api/revision/observaciones/${o.id}/captura` : '', enlace(o)]));
+      const nombre = `Almar_observaciones_${dia.format(new Date()).split('/').reverse().join('-')}.xlsx`;
+      res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${nombre}"`, 'Content-Length': archivo.length });
+      res.end(archivo); return true;
     }
 
     // --- enlaces (solo gestores)

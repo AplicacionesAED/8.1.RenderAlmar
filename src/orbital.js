@@ -309,7 +309,42 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     invalidate();
   }
 
+  // Observaciones de revisión en la vista exterior (revision.js): el clic toca el modelo 3D (IFC e implantación, capa 0) y
+  // el punto queda en coordenadas de la escena; los pines se proyectan con la cámara de la foto y se ocultan si el modelo
+  // los tapa desde esa toma (se calcula una vez por toma y pin). alDibujar se llama tras cada cuadro de la órbita.
+  const rayo = new THREE.Raycaster(), ndc = new THREE.Vector2(), dir = new THREE.Vector3();
+  rayo.layers.set(0);
+  const revision = {
+    alDibujar: null,
+    activo: () => state.active && centered() && !document.body.classList.contains('int-open'),
+    angulo: () => state.angle,
+    punto(cx, cy) {
+      camera.updateMatrixWorld();
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      rayo.setFromCamera(ndc, camera); rayo.far = Infinity;
+      const hit = rayo.intersectObjects(scene.children, true)[0];
+      return hit ? hit.point.toArray().map((n) => +n.toFixed(2)) : null;
+    },
+    proyectar(p) {
+      v.fromArray(p).project(camera);
+      if (v.z >= 1) return null;
+      const box = canvas.getBoundingClientRect();
+      return [box.left + (v.x + 1) / 2 * box.width, box.top + (1 - v.y) / 2 * box.height];
+    },
+    visible(p) { // ¿lo tapa el modelo desde la cámara de esta toma? (1 m de tolerancia: el punto está sobre una superficie)
+      v.fromArray(p); dir.subVectors(v, camera.position);
+      const d = dir.length();
+      rayo.set(camera.position, dir.normalize()); rayo.far = d;
+      const hit = rayo.intersectObjects(scene.children, true)[0];
+      return !hit || hit.distance > d - 1;
+    },
+    captura: () => view.toDataURL('image/jpeg', 0.85), // la foto de la toma (el modelo 3D es invisible)
+    irA: (a) => jumpTo(a),
+  };
+
   return {
+    revision,
     get active() { return state.active; },
     state,
     tier: `${TIER.m}/${TIER.hd}`,
@@ -340,6 +375,7 @@ export function createOrbital({ renderer, scene, camera, canvas, invalidate, uni
     // Sin prismas a la vista no se dibuja nada (solo se limpia una vez): la foto ya es toda la imagen.
     render() {
       placePois();
+      revision.alDibujar?.();
       const any = params.has('calib') || (units?.anyVisible() ?? true); // con ?calib la máscara se ve siempre
       if (!any && cleared) return;
       cleared = !any;
