@@ -548,7 +548,11 @@
   .rev-estado.e-descartada{background:#7c868f;border-color:transparent;color:#fff}
   .rev-prio.p-alta{border-color:#ffb3a8;color:#ffb3a8}
   .rev-cuerpo{white-space:pre-wrap;font-size:14px;color:#fff;margin:12px 0 6px}
-  .rev-captura img{display:block;width:100%;margin:12px 0 4px;border-radius:10px;border:1px solid rgba(255,255,255,.12)}
+  .rev-captura{display:block;width:100%;padding:0;margin:12px 0 4px;border:0;background:none;cursor:zoom-in}
+  .rev-captura img{display:block;width:100%;border-radius:10px;border:1px solid rgba(255,255,255,.12)}
+  .rev-visor{position:fixed;inset:0;z-index:76;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(0,20,26,.8);backdrop-filter:blur(4px)}
+  .rev-visor img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  .rev-visor .rev-x{position:fixed;top:16px;right:16px;width:42px;height:42px;background:rgba(0,52,66,.9);color:#fff;font-size:22px}
   .rev-ir{margin:10px 0 4px}
   .rev-hist{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid rgba(255,255,255,.1)}
   .rev-hist li{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}

@@ -241,7 +241,7 @@ export async function iniciarRevision() {
       <p class="rev-top"><span class="rev-estado e-${o.estado}">${ESTADOS[o.estado]}</span><span class="rev-prio p-${o.prioridad}">${PRIORIDADES[o.prioridad]}</span><span class="rev-cat">${CATEGORIAS[o.categoria]}</span></p>
       <p class="rev-cuerpo">${esc(o.texto)}</p>
       <p class="rev-meta">${esc(o.autor)}${o.empresa ? ` · ${esc(o.empresa)}` : ''} · ${fecha(o.creado)}</p>
-      ${o.captura ? `<a class="rev-captura" href="${API}/observaciones/${o.id}/captura" target="_blank" rel="noopener"><img src="${API}/observaciones/${o.id}/captura" alt="Captura de la observación #${o.id}"></a>` : ''}
+      ${o.captura ? `<button type="button" class="rev-captura" title="Ver en grande"><img src="${API}/observaciones/${o.id}/captura" alt="Captura de la observación #${o.id}"></button>` : ''}
       <button type="button" class="rev-ir">Ir al punto</button>
       <ol class="rev-hist">${o.historial.map((h) => `<li><p class="rev-meta">${esc(h.autor)} · ${fecha(h.creado)}${h.estado ? ` · cambió a <b>${ESTADOS[h.estado]}</b>` : ''}</p>${h.texto ? `<p>${esc(h.texto)}</p>` : ''}</li>`).join('')}</ol>
       <form class="rev-resp"><textarea name="texto" rows="3" maxlength="2000" placeholder="Responder"></textarea>
@@ -250,6 +250,8 @@ export async function iniciarRevision() {
     panel.querySelector('.rev-x').onclick = () => { panel.hidden = true; detalle = null; };
     panel.querySelector('.rev-volver').onclick = () => { detalle = null; pintarLista(); };
     panel.querySelector('.rev-ir').onclick = () => irA(o);
+    const cap = panel.querySelector('.rev-captura');
+    if (cap) cap.onclick = () => verCaptura(cap.querySelector('img'));
     const f = panel.querySelector('.rev-resp');
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -280,6 +282,19 @@ export async function iniciarRevision() {
   if (interiorAbierto()) conectar(interiorAbierto()); // abierto desde la dirección antes de que cargara este módulo
   setInterval(() => { if (!document.hidden) recargar(); }, 120e3);
   recargar();
+}
+
+// captura en grande sobre la página: se cierra con ×, clic fuera de la imagen o Esc
+function verCaptura(img) {
+  const v = document.createElement('div');
+  v.className = 'rev-visor';
+  v.innerHTML = `<img src="${img.src}" alt="${esc(img.alt)}"><button type="button" class="rev-x" aria-label="Cerrar">×</button>`;
+  const cerrar = () => { v.remove(); removeEventListener('keydown', tecla, true); };
+  const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); } };
+  v.onclick = (e) => { if (e.target.tagName !== 'IMG') cerrar(); };
+  addEventListener('keydown', tecla, true);
+  document.body.append(v);
+  v.querySelector('.rev-x').focus();
 }
 
 function aviso(msg) {

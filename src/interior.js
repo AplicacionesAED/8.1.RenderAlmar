@@ -355,7 +355,8 @@ export function openInterior(title, info, opc = {}) {
   cv.addEventListener('wheel', (e) => { fovT = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, fovT + Math.max(-4, Math.min(4, e.deltaY * 0.02)))); sucio = true; e.preventDefault(); }, { passive: false });
   const onResize = () => { sucio = true; };
   const onKey = (e) => {
-    if (e.key === 'Escape') close();
+    // Esc cierra el interior, salvo que lo use primero algo de revisión abierto encima (revision.js: visor, formulario o mira)
+    if (e.key === 'Escape') { if (!document.querySelector('.rev-visor, #rev-form, #rev-mira:not([hidden])')) close(); }
     else if (EDITAR && sel && /^[qe]$/i.test(e.key)) {
       const f = fijar(sel); f.rumbo = Math.round(((f.rumbo + (e.key.toLowerCase() === 'q' ? 1 : -1) * (e.shiftKey ? 15 : 5)) % 360 + 360) % 360);
       panelEditor(); sucio = true;
