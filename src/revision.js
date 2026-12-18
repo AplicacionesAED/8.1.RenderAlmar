@@ -62,11 +62,14 @@ export async function iniciarRevision({ exterior = null } = {}) {
     barra.querySelector('[data-a="nueva"]').classList.toggle('on', on);
   }
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !mira.hidden) { colocar(false); e.stopPropagation(); } }, true);
+  // lo de revisión no cuenta como destino (pines, barra, panel, formularios)
+  const PROPIO = '#rev-mira, #rev-barra, #rev-panel, .rev-capa, #rev-form, .rev-visor, .rev-pin, .rev-aviso';
   mira.addEventListener('click', async (e) => {
-    const bajo = document.elementsFromPoint(e.clientX, e.clientY).filter((x) => x !== mira && !mira.contains(x));
+    const bajo = document.elementsFromPoint(e.clientX, e.clientY).filter((x) => !x.closest(PROPIO));
     colocar(false);
-    const cv = bajo.find((x) => x.matches?.('.int360 canvas'));
-    if (cv && interior) {
+    const tope = bajo[0]; // lo que se ve en ese punto: decide dónde queda la observación
+    if (!tope) return;
+    if (tope.matches('.int360 canvas') && interior) {
       const pos = interior.direccion(e.clientX, e.clientY);
       if (!pos) return aviso('El interior aún está cargando; intenta de nuevo');
       const [t, n] = (interior.clave || '').split('-').map(Number);
@@ -74,7 +77,7 @@ export async function iniciarRevision({ exterior = null } = {}) {
       const captura = await capturar(interior);
       return formulario({ vista: 'interior', torre: t || null, apto: n || null, toma: interior.toma(), pos, captura }, marca);
     }
-    const img = bajo.find((x) => x.matches?.('.zoom-caja img'));
+    const img = tope.matches('.zoom-caja img') ? tope : null;
     if (img) {
       const r = img.getBoundingClientRect();
       const pos = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
@@ -82,14 +85,22 @@ export async function iniciarRevision({ exterior = null } = {}) {
       const [t, n] = (img.dataset.apto || '').split('-').map(Number);
       return formulario({ vista: 'plano', torre: t || null, apto: n || null, plano: planoDe(img), pos }, ponerMarca(e.clientX, e.clientY));
     }
-    if (exterior?.activo() && bajo.some((x) => x.id === 'c')) {
-      const p = exterior.punto(e.clientX, e.clientY);
-      if (!p) return aviso('Haz clic sobre el edificio o el terreno');
+    if (exterior?.activo() && (tope.id === 'c' || tope.id === 'orbimg')) {
+      // sobre el modelo: punto 3D que sigue al girar; sobre cielo, mar o bosque lejano: punto de la pantalla en esa toma
+      const p = exterior.punto(e.clientX, e.clientY), r = document.getElementById('c').getBoundingClientRect();
+      const pos = p ? { x: p[0], y: p[1], z: p[2], angulo: exterior.angulo() }
+        : { u: (e.clientX - r.left) / r.width, v: (e.clientY - r.top) / r.height, angulo: exterior.angulo() };
       const marca = ponerMarca(e.clientX, e.clientY);
       const captura = await reducir(exterior.captura());
-      return formulario({ vista: 'exterior', pos: { x: p[0], y: p[1], z: p[2], angulo: exterior.angulo() }, captura }, marca);
+      return formulario({ vista: 'exterior', pos, captura }, marca);
     }
-    aviso('Las observaciones van sobre la vista exterior (Disponibilidad), el interior 360 o un plano');
+    // cualquier otra parte de la página (menú, secciones, fichas, botones, textos, fotos): el pin va sobre ese elemento
+    // el ancla es el elemento con sentido más cercano (botón, enlace, título, foto…), no un trozo de texto dentro de él
+    const ancla = tope.closest('button, a, label, h1, h2, h3, h4, li, dt, dd, figure, img, p') || tope;
+    const r = ancla.getBoundingClientRect();
+    const pos = { sel: selectorDe(ancla), x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0,
+      sec: seccion(), ruta: location.hash || '#inicio', txt: textoDe(ancla) };
+    return formulario({ vista: 'pagina', pos }, ponerMarca(e.clientX, e.clientY));
   });
   const ponerMarca = (x, y) => {
     const m = Object.assign(document.createElement('div'), { className: 'rev-pin nuevo' });
@@ -138,7 +149,8 @@ export async function iniciarRevision({ exterior = null } = {}) {
   }
   const contexto = (o) => {
     const apto = o.apto ? `Torre ${o.torre} · ${o.apto}` : '';
-    if (o.vista === 'exterior') return `vista exterior · ${o.pos.angulo}°`;
+    if (o.vista === 'exterior') return `vista exterior · ${o.pos.angulo}°${o.pos.u !== undefined ? ' · fondo' : ''}`;
+    if (o.vista === 'pagina') return [NOMBRE_SEC[o.pos.sec] || o.pos.sec || 'página', o.pos.txt ? `«${o.pos.txt}»` : ''].filter(Boolean).join(' · ');
     if (o.vista === 'interior') return [apto, o.toma ? `interior: ${o.toma.replace(/_/g, ' ')}` : 'interior'].filter(Boolean).join(' · ');
     return [apto, 'plano'].filter(Boolean).join(' · ');
   };
@@ -196,9 +208,16 @@ export async function iniciarRevision({ exterior = null } = {}) {
     const aqui = on ? lista.filter((o) => o.vista === 'exterior' && visibles(o)) : [];
     const firma = aqui.map((o) => o.id + o.estado).join();
     if (capaExt.dataset.firma !== firma) { capaExt.replaceChildren(...aqui.map(pin)); capaExt.dataset.firma = firma; }
+    const rc = document.getElementById('c').getBoundingClientRect();
     capaExt.querySelectorAll('.rev-pin').forEach((b) => {
-      const o = aqui.find((x) => x.id === Number(b.dataset.id)), p = [o.pos.x, o.pos.y, o.pos.z];
-      const k = `${o.id}|${ang}`;
+      const o = aqui.find((x) => x.id === Number(b.dataset.id));
+      if (o.pos.u !== undefined) { // punto de la pantalla: solo en su toma
+        const ver = o.pos.angulo === ang;
+        b.style.display = ver ? '' : 'none';
+        if (ver) { b.style.left = `${rc.left + o.pos.u * rc.width}px`; b.style.top = `${rc.top + o.pos.v * rc.height}px`; }
+        return;
+      }
+      const p = [o.pos.x, o.pos.y, o.pos.z], k = `${o.id}|${ang}`;
       if (!tapado.has(k)) tapado.set(k, !exterior.visible(p));
       const s = tapado.get(k) ? null : exterior.proyectar(p);
       b.style.display = s ? '' : 'none';
@@ -211,11 +230,40 @@ export async function iniciarRevision({ exterior = null } = {}) {
     addEventListener('resize', pinesExterior);
   }
 
+  // página: el pin sigue a su elemento (desplazamientos, paneles que se abren o cierran, cambios de sección); se oculta si el
+  // elemento no está o algo lo tapa en ese punto
+  const capaPag = Object.assign(document.createElement('div'), { id: 'rev-capa-pag', className: 'rev-capa' });
+  document.body.append(capaPag);
+  function pinesPagina() {
+    const aqui = lista.filter((o) => o.vista === 'pagina' && visibles(o));
+    const firma = aqui.map((o) => o.id + o.estado).join();
+    if (capaPag.dataset.firma !== firma) { capaPag.replaceChildren(...aqui.map(pin)); capaPag.dataset.firma = firma; }
+    capaPag.querySelectorAll('.rev-pin').forEach((b) => {
+      const o = aqui.find((x) => x.id === Number(b.dataset.id)), s = dondePagina(o);
+      b.style.display = s ? '' : 'none';
+      if (s) { b.style.left = `${s[0]}px`; b.style.top = `${s[1]}px`; }
+    });
+  }
+  function dondePagina(o) {
+    let el; try { el = document.querySelector(o.pos.sel); } catch { return null; }
+    if (!el || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    const x = r.left + o.pos.x * r.width, y = r.top + o.pos.y * r.height;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null;
+    const enc = document.elementsFromPoint(x, y).find((z) => !z.closest(PROPIO)); // lo que se ve ahí
+    return enc && (el === enc || el.contains(enc) || enc.contains(el)) ? [x, y] : null;
+  }
+  setInterval(() => { if (!document.hidden && lista.some((o) => o.vista === 'pagina')) pinesPagina(); }, 150);
+  addEventListener('scroll', pinesPagina, { capture: true, passive: true });
+  addEventListener('resize', pinesPagina);
+
   function pintarTodo() {
     const activas = lista.filter((o) => ['abierta', 'en_revision'].includes(o.estado)).length;
     barra.querySelector('[data-a="lista"] b').textContent = activas;
     pinesInterior();
     pinesExterior();
+    pinesPagina();
     document.querySelectorAll('.zoom-caja').forEach(pinesPlano);
     if (!panel.hidden && !detalle) pintarLista();
   }
@@ -246,6 +294,7 @@ export async function iniciarRevision({ exterior = null } = {}) {
     if (id) verDetalle(id); else { detalle = null; pintarLista(); recargar(); }
   }
   const enEstaVista = (o) => {
+    if (o.vista === 'pagina') return !!dondePagina(o);
     if (o.vista === 'exterior') return !!exterior?.activo();
     if (o.vista === 'interior') return !!interior && `${o.torre}-${o.apto}` === interior.clave && o.toma === interior.toma();
     return [...document.querySelectorAll('.zoom-caja img')].some((i) => planoDe(i) === o.plano);
@@ -303,6 +352,11 @@ export async function iniciarRevision({ exterior = null } = {}) {
   }
   // lleva al punto: el interior 360 en su toma mirando al pin, o el plano del apartamento ampliado
   function irA(o) {
+    if (o.vista === 'pagina') { // vuelve a la sección (y apartamento o interior) donde se dejó y trae el elemento a la vista
+      if (location.hash !== o.pos.ruta) location.hash = o.pos.ruta;
+      setTimeout(() => { try { document.querySelector(o.pos.sel)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }, 500);
+      return;
+    }
     if (o.vista === 'exterior') {
       if (!exterior) return;
       if (!exterior.activo()) { interior && document.querySelector('.int360 .int-x')?.click(); location.hash = '#disponibilidad'; }
@@ -353,6 +407,22 @@ function registro(token, grupo) {
     };
   });
 }
+
+// --- ancla de una observación sobre la página: ruta CSS del elemento (desde el ancestro más cercano con id)
+function selectorDe(el) {
+  const partes = [];
+  for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+    if (n.id && !n.id.startsWith('rev-')) { partes.unshift(`#${CSS.escape(n.id)}`); return partes.join(' > '); }
+    if (n === document.body) { partes.unshift('body'); break; }
+    const p = n.parentElement, tag = n.tagName.toLowerCase();
+    const iguales = p ? [...p.children].filter((c) => c.tagName === n.tagName) : [n];
+    partes.unshift(iguales.length > 1 ? `${tag}:nth-of-type(${iguales.indexOf(n) + 1})` : tag);
+  }
+  return partes.join(' > ') || 'body';
+}
+const textoDe = (el) => (el.getAttribute?.('aria-label') || el.alt || el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+const seccion = () => [...document.body.classList].find((c) => c.startsWith('sec-'))?.slice(4) ?? '';
+const NOMBRE_SEC = { inicio: 'Inicio', nosotros: 'Nosotros', ubicacion: 'Ubicación', unidades: 'Unidades', disponibilidad: 'Disponibilidad', contacto: 'Contacto' };
 
 // captura en grande sobre la página: se cierra con ×, clic fuera de la imagen o Esc
 function verCaptura(img) {

@@ -15,7 +15,7 @@ const pool = DB ? new pg.Pool({ connectionString: DB, max: 5 }) : null;
 const COOKIE = 'almar_rev';
 const MAX_CUERPO = 3 * 1024 * 1024; // la captura del interior va dentro (JPEG reducido)
 const MAX_CAPTURA = 1.5 * 1024 * 1024;
-const VISTAS = ['interior', 'plano', 'exterior'];
+const VISTAS = ['interior', 'plano', 'exterior', 'pagina'];
 const CATEGORIAS = ['render', 'geometria', 'acabado', 'dato', 'texto', 'otro'];
 const PRIORIDADES = ['baja', 'media', 'alta'];
 const ESTADOS = ['abierta', 'en_revision', 'resuelta', 'descartada'];
@@ -98,6 +98,13 @@ function validarPos(vista, pos) {
   // exterior: punto del modelo en coordenadas de la escena y ángulo de la toma de la órbita
   if (vista === 'exterior' && n(pos.x, -5000, 5000) && n(pos.y, -5000, 5000) && n(pos.z, -5000, 5000) && n(pos.angulo, 0, 360)) {
     return { x: pos.x, y: pos.y, z: pos.z, angulo: pos.angulo };
+  }
+  // exterior sin modelo en ese punto (cielo, mar, bosque lejano): fracción de la pantalla de la órbita, solo en esa toma
+  if (vista === 'exterior' && n(pos.u, 0, 1) && n(pos.v, 0, 1) && n(pos.angulo, 0, 360)) return { u: pos.u, v: pos.v, angulo: pos.angulo };
+  // cualquier otra parte de la página: elemento (ruta CSS), punto dentro de él, sección, dirección y texto del elemento
+  if (vista === 'pagina' && typeof pos.sel === 'string' && pos.sel && pos.sel.length <= 600 && n(pos.x, 0, 1) && n(pos.y, 0, 1)) {
+    const t = (v, m) => (typeof v === 'string' ? v.slice(0, m) : '');
+    return { sel: pos.sel, x: pos.x, y: pos.y, sec: t(pos.sec, 40), ruta: t(pos.ruta, 300).startsWith('#') ? t(pos.ruta, 300) : '#inicio', txt: t(pos.txt, 120) };
   }
   return null;
 }
@@ -221,8 +228,9 @@ export async function revision(req, res, url) {
         ORDER BY r.creado DESC LIMIT 1) AS ultima FROM observaciones o ${cond} ORDER BY o.id`, ESTADOS.includes(f) ? [f] : []);
       const base = origen(req), dia = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
       const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hour12: false });
-      const ubic = (o) => (o.vista === 'exterior' ? `Vista exterior ${o.pos.angulo}°` : o.vista === 'interior' ? `Interior · ${(o.toma || '').replace(/_/g, ' ')}` : 'Plano');
-      const enlace = (o) => (o.vista === 'exterior' ? `${base}/#disponibilidad` : o.apto
+      const ubic = (o) => (o.vista === 'exterior' ? `Vista exterior ${o.pos.angulo}°` : o.vista === 'interior' ? `Interior · ${(o.toma || '').replace(/_/g, ' ')}`
+        : o.vista === 'pagina' ? `Página · ${o.pos.sec || ''}${o.pos.txt ? ` · «${o.pos.txt}»` : ''}` : 'Plano');
+      const enlace = (o) => (o.vista === 'exterior' ? `${base}/#disponibilidad` : o.vista === 'pagina' ? `${base}/${o.pos.ruta}` : o.apto
         ? `${base}/#disponibilidad/torre-${o.torre}/${o.apto}${o.vista === 'interior' && o.toma ? `/${o.toma}` : ''}` : `${base}/`);
       const archivo = xlsx('Observaciones', [
         ['N°', 6], ['Fecha', 11], ['Hora', 7], ['Autor', 20], ['Empresa', 18], ['Vista', 22], ['Torre', 7], ['Apto', 7],
