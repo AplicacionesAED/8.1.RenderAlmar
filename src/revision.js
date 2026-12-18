@@ -100,8 +100,21 @@ export async function iniciarRevision({ exterior = null } = {}) {
     const r = ancla.getBoundingClientRect();
     const pos = { sel: selectorDe(ancla), x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0,
       sec: seccion(), ruta: location.hash || '#inicio', txt: textoDe(ancla) };
-    return formulario({ vista: 'pagina', pos }, ponerMarca(e.clientX, e.clientY));
+    const marca = ponerMarca(e.clientX, e.clientY);
+    aviso('Tomando captura…');
+    return formulario({ vista: 'pagina', pos, captura: await capturaPagina() }, marca);
   });
+  // captura de lo que se ve en la página (sin lo de revisión); la librería se descarga solo aquí, en modo revisión
+  async function capturaPagina() {
+    try {
+      const { domToJpeg } = await import('modern-screenshot');
+      return await domToJpeg(document.documentElement, {
+        // timeout: espera por cada imagen o fuente; con 8 s una que no responde demoraba la captura ~9 s, con 0,6 s tarda ~1,6 s
+        width: innerWidth, height: innerHeight, scale: Math.min(1, 1280 / innerWidth), quality: 0.78, timeout: 600,
+        backgroundColor: '#001f28', filter: (n) => !(n instanceof Element && n.closest(PROPIO)),
+      });
+    } catch { return null; }
+  }
   const ponerMarca = (x, y) => {
     const m = Object.assign(document.createElement('div'), { className: 'rev-pin nuevo' });
     m.style.left = `${x}px`; m.style.top = `${y}px`; m.style.position = 'fixed';
@@ -247,6 +260,7 @@ export async function iniciarRevision({ exterior = null } = {}) {
   function dondePagina(o) {
     let el; try { el = document.querySelector(o.pos.sel); } catch { return null; }
     if (!el || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return null;
+    if (o.pos.txt && textoDe(el) !== o.pos.txt) return null; // el elemento ya muestra otra cosa (otra tipología, otro dato)
     const r = el.getBoundingClientRect();
     if (!r.width && !r.height) return null;
     const x = r.left + o.pos.x * r.width, y = r.top + o.pos.y * r.height;
@@ -420,7 +434,8 @@ function selectorDe(el) {
   }
   return partes.join(' > ') || 'body';
 }
-const textoDe = (el) => (el.getAttribute?.('aria-label') || el.alt || el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+const textoDe = (el) => (el.getAttribute?.('aria-label') || el.alt || el.textContent || '') // textContent: el texto tal cual, sin las mayúsculas que pone el estilo
+  .replace(/\s+/g, ' ').trim().slice(0, 80);
 const seccion = () => [...document.body.classList].find((c) => c.startsWith('sec-'))?.slice(4) ?? '';
 const NOMBRE_SEC = { inicio: 'Inicio', nosotros: 'Nosotros', ubicacion: 'Ubicación', unidades: 'Unidades', disponibilidad: 'Disponibilidad', contacto: 'Contacto' };
 
