@@ -6,6 +6,7 @@ import almar from '../data/almar_units.json';
 import { createUnits, STATUS } from './units.js';
 import { createOrbital } from './orbital.js';
 import { createShowcase } from './showcase.js';
+import { iniciarRevision } from './revision.js';
 
 // Solo la órbita realista (el modo "Modelo 3D" se quitó el 13-dic-2026, pedido del usuario): las fotos de fondo las pinta
 // orbital.js y aquí queda la escena 3D mínima que va encima. Los IFC no se ven: solo escriben profundidad para que los
@@ -110,6 +111,7 @@ document.getElementById('load').style.opacity = 0;
 setTimeout(() => document.getElementById('load').remove(), 700);
 window.__scene = { THREE, scene, camera, renderer, setMode, towers: { t1: l16, t2: l21 }, orbital };
 requestAnimationFrame(frame);
+iniciarRevision(); // observaciones de revisión: solo con enlace de revisor (revision.js)
 
 // Medición en equipos reales: abrir con ?fps para ver fluidez, carga y carga gráfica en pantalla.
 if (new URLSearchParams(location.search).has('fps')) {

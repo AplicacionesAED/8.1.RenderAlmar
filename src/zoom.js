@@ -23,7 +23,8 @@ export function zoomable(img) {
     meta.x = ajusta(meta.x, w, iw * meta.s); meta.y = ajusta(meta.y, h, ih * meta.s);
     caja.classList.toggle('ampliado', meta.s > 1 || ih > h + 1);
   };
-  const pintar = () => { img.style.transform = `translate(${ver.x}px,${ver.y}px) scale(${ver.s})`; };
+  // cada cambio avisa con 'zoom:pintar' (los pines de revisión, revision.js, siguen al plano)
+  const pintar = () => { img.style.transform = `translate(${ver.x}px,${ver.y}px) scale(${ver.s})`; caja.dispatchEvent(new Event('zoom:pintar')); };
   // animación hacia el destino; mientras se mueve la imagen va en su propia capa (will-change) y al llegar se suelta,
   // para que el navegador la vuelva a dibujar nítida a la escala final
   let anim = 0, ultimo = 0;

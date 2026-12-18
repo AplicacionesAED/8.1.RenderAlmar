@@ -124,13 +124,13 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
         ${row('Baños', fmt(u.ba))}`}
         ${row('Vista', almar.torres[u.t].vista)}
       </dl>
-      ${hub ? `<img class="p-plan" src="${planUrl(hub)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">` : ''}
+      ${hub ? `<img class="p-plan" src="${planUrl(hub)}" data-apto="${key(u)}" alt="Plano del apartamento ${code(u)}" title="Clic para ampliar">` : ''}
       ${int ? '<button type="button" id="p-int" class="p-primary">Ver interior 360°</button>' : ''}`;
     const plan = panel.querySelector('.p-plan');
     if (plan) plan.onclick = (e) => {
       const box = document.createElement('div');
       box.className = 'lightbox';
-      box.innerHTML = `<img src="${e.target.src}" alt="${e.target.alt}"><button type="button" class="lightbox-x" aria-label="Cerrar">×</button>`;
+      box.innerHTML = `<img src="${e.target.src}" data-apto="${e.target.dataset.apto}" alt="${e.target.alt}"><button type="button" class="lightbox-x" aria-label="Cerrar">×</button>`;
       box.onclick = (ev) => { if (ev.target === box || ev.target.closest('.lightbox-x')) box.remove(); }; // fuera del plano o ×
       document.body.appendChild(box);
       zoomable(box.querySelector('img'));
@@ -157,7 +157,7 @@ export function createUnits({ scene, camera, canvas, orbit, onPivot }) {
     const int = interiorOf(u.t, u.n); if (!int) return;
     cierraInt?.();
     cierraInt = openInterior(`${code(u)} · Tipología ${int.tipologia}`, int, {
-      toma, onToma: (id) => escribirApto(u.t, u.n, id), onCerrar: () => { cierraInt = null; escribirApto(u.t, u.n); },
+      toma, clave: key(u), onToma: (id) => escribirApto(u.t, u.n, id), onCerrar: () => { cierraInt = null; escribirApto(u.t, u.n); },
     });
   }
 

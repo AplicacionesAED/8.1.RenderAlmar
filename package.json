@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "three": "0.170.0"
   },
   "devDependencies": {

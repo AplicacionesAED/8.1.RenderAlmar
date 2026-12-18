@@ -8,6 +8,8 @@ import INTERIORES from '../data/interiores.json';
 
 const RAD = Math.PI / 180;
 export const interiorOf = (t, n) => INTERIORES[`${t}-${n}`] ?? null;
+let abierto = null; // API del interior abierto, para revision.js si se carga después de abrirlo (ver api más abajo)
+export const interiorAbierto = () => abierto;
 
 const VS = 'attribute vec2 p; varying vec2 s; void main(){ s = p; gl_Position = vec4(p, 0., 1.); }';
 // La foto lleva mipmaps (versiones reducidas) para que los detalles finos no titilen al girar. En la costura del 360 la
@@ -35,7 +37,8 @@ const LIM_ARRIBA = 60 * RAD, LIM_ABAJO = 80 * RAD;
 // a poco a su destino; así no hay acercamientos ni alejamientos bruscos
 const ZOOM_MIN = 70, ZOOM_MAX = 100, FOV_ENTRADA = 95;
 
-// opc: { toma } toma con la que abre (si existe), onToma(id) al llegar a una toma y onCerrar() al cerrar (ruta en la URL)
+// opc: { toma } toma con la que abre (si existe), onToma(id) al llegar a una toma y onCerrar() al cerrar (ruta en la URL);
+// clave 'torre-número' del apartamento, para las observaciones de revisión (evento almar:interior, ver revision.js)
 export function openInterior(title, info, opc = {}) {
   const base = `/interiores/${info.apto}`;
   const box = document.createElement('div');
@@ -76,6 +79,30 @@ export function openInterior(title, info, opc = {}) {
     return fotos.get(id);
   };
 
+  // Para las observaciones de revisión (revision.js): direcciones de la mirada (yaw, pitch en radianes, en el marco de la
+  // toma) a la pantalla y al revés, captura de lo que se ve y mirar hacia un punto. alDibujar se llama tras cada cuadro.
+  let pideCaptura = null;
+  const api = {
+    box, clave: opc.clave ?? null, toma: () => actual?.id ?? null, alDibujar: null,
+    proyectar(yaw, pitch) {
+      if (!vista) return null;
+      const { e, tx, ty, w, h } = vista, d = [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)];
+      const z = d[0] * e.f[0] + d[1] * e.f[1] + d[2] * e.f[2]; if (z < 0.05) return null;
+      const x = d[0] * e.r[0] + d[1] * e.r[1], y = d[0] * e.u[0] + d[1] * e.u[1] + d[2] * e.u[2];
+      return [(x / z / tx + 1) / 2 * w, (1 - y / z / ty) / 2 * h];
+    },
+    direccion(cx, cy) {
+      if (!vista) return null;
+      const { e, tx, ty, w, h } = vista, r = cv.getBoundingClientRect();
+      const x = ((cx - r.left) / w * 2 - 1) * tx, y = (1 - (cy - r.top) / h * 2) * ty;
+      const d = [e.f[0] + e.r[0] * x + e.u[0] * y, e.f[1] + e.r[1] * x + e.u[1] * y, e.f[2] + e.u[2] * y], l = Math.hypot(...d);
+      return { yaw: Math.atan2(d[1], d[0]), pitch: Math.asin(d[2] / l) };
+    },
+    mirar(yaw, pitch) { az = yaw; el = limEl(pitch); sucio = true; },
+    captura: () => new Promise((ok) => { pideCaptura = ok; sucio = true; }),
+    ir: (id) => ir(id),
+  };
+
   const teclas = new Set();
   let vista = null, cfg = null, sel = null; // editor de flechas (?editar)
   let tomas = [], actual = null, az = 0, el = -0.12, fov = FOV_ENTRADA, fovT = FOV_ENTRADA, sucio = true, raf = 0, cerrado = false, yendo = false;
@@ -103,6 +130,7 @@ export function openInterior(title, info, opc = {}) {
     gl.uniform3fv(U('f'), e.f); gl.uniform3fv(U('r'), e.r); gl.uniform3fv(U('u'), e.u); gl.uniform2f(U('t'), tx, ty);
     gl.uniform1f(U('mira'), actual.mira * RAD);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (pideCaptura) { pideCaptura(cv.toDataURL('image/jpeg', 0.85)); pideCaptura = null; } // en el mismo cuadro: el lienzo aún tiene la imagen
     // flechas para caminar: un chevron de ~0,5 m acostado en el piso (cámara a 1,70 m), en la puerta o vano por donde
     // se pasa (marcas de la toma) o, si no hay, en la cámara de destino. Apunta desde la cámara hacia ese punto y se
     // proyecta con la misma cámara, así que se ve pintado en el piso como en el visor de referencia
@@ -225,6 +253,7 @@ export function openInterior(title, info, opc = {}) {
       }
     }
     box.querySelectorAll('.int-etiqueta').forEach((x) => x.classList.toggle('cerca', !!cerca && cerca.includes(x)));
+    api.alDibujar?.();
   }
 
   async function ir(id) {
@@ -355,6 +384,8 @@ export function openInterior(title, info, opc = {}) {
     gl.deleteTexture(tex); gl.deleteBuffer(buf); gl.deleteProgram(pr);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     box.remove();
+    if (abierto === api) abierto = null;
+    dispatchEvent(new CustomEvent('almar:interior-cerrado', { detail: api }));
   }
 
   fetch(`${base}/tomas.json`).then((r) => r.json()).then((c) => {
@@ -362,6 +393,8 @@ export function openInterior(title, info, opc = {}) {
     cfg = c; tomas = c.tomas;
     dibujar();
     ir(tomas.some((x) => x.id === opc.toma) ? opc.toma : tomas[0].id);
+    abierto = api;
+    dispatchEvent(new CustomEvent('almar:interior', { detail: api }));
   }).catch(() => { sub.textContent = 'No se pudo cargar el recorrido'; });
   return close;
 }

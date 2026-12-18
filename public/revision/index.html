@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Almar · Enlaces de revisión</title>
+<!-- Administración de enlaces de revisión (revision-api.js). Un gestor entra aquí con su enlace o, la primera vez, con la
+     clave de la variable REVISION_ADMIN; crea un enlace por persona (la clave se muestra una sola vez) y puede revocarlo. -->
+<style>
+  :root{--deep:#003442;--sea:#9C7D46;--sand:#EDE7D8;--dorado:#CDB27E;--ui:system-ui,"Segoe UI",Roboto,sans-serif;--serif:"Source Serif 4",Georgia,serif}
+  body{margin:0;min-height:100vh;background:#002831;color:var(--sand);font:14px/1.5 var(--ui)}
+  main{max-width:920px;margin:0 auto;padding:40px 20px 60px}
+  .eyebrow{margin:0 0 4px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dorado)}
+  h1{margin:0 0 6px;font:400 32px/1.1 var(--serif)}
+  h2{margin:0 0 12px;font:400 20px/1.2 var(--serif)}
+  .sub{margin:0 0 28px;opacity:.7}
+  .tarjeta{padding:20px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);margin-bottom:20px}
+  form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+  label{display:flex;flex-direction:column;gap:4px;font-size:12px;opacity:.9}
+  input,select{font:inherit;padding:9px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#0b3a47;color:#fff;min-width:0}
+  input:focus,select:focus{outline:2px solid var(--dorado);outline-offset:1px}
+  button{font:inherit;cursor:pointer;padding:9px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--sand)}
+  button.si{background:var(--sea);border-color:transparent;color:#fff}
+  button:disabled{opacity:.5;cursor:default}
+  .error{color:#ffb3a8;margin:10px 0 0}
+  .error:empty{display:none}
+  .nuevo{margin-top:16px;padding:14px;border-radius:12px;background:rgba(205,178,126,.12);border:1px solid rgba(205,178,126,.4)}
+  .nuevo code{display:block;word-break:break-all;margin:6px 0 10px;font-size:13px;color:#fff}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.15)}
+  td{padding:10px 6px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  .chip{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.2)}
+  .chip.gestor{border-color:var(--dorado);color:var(--dorado)}
+  .off{opacity:.45}
+  a{color:var(--dorado)}
+  .tabla{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Almar · Revisión</p>
+  <h1>Enlaces de revisores</h1>
+  <p class="sub">Cada persona recibe su propio enlace. Con él entra al recorrido en modo revisión y sus observaciones quedan a su nombre. <a href="/">Ir al recorrido ›</a></p>
+
+  <section class="tarjeta" id="entrar" hidden>
+    <h2>Entrar como gestor</h2>
+    <form id="f-entrar">
+      <label>Clave de administración<input type="password" name="clave" autocomplete="current-password" required></label>
+      <button class="si">Entrar</button>
+    </form>
+    <p class="error" id="e-entrar" role="alert"></p>
+  </section>
+
+  <div id="admin" hidden>
+    <section class="tarjeta">
+      <h2>Nuevo enlace</h2>
+      <form id="f-nuevo">
+        <label>Nombre<input name="nombre" maxlength="120" required></label>
+        <label>Empresa<input name="empresa" maxlength="120" placeholder="AED, estudio, cliente…"></label>
+        <label>Rol<select name="rol"><option value="revisor">Revisor</option><option value="gestor">Gestor (AED)</option></select></label>
+        <label>Vence en<select name="dias"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="365">1 año</option><option value="">Sin vencimiento</option></select></label>
+        <button class="si">Crear enlace</button>
+      </form>
+      <p class="error" id="e-nuevo" role="alert"></p>
+      <div class="nuevo" id="nuevo" hidden>
+        <b id="nuevo-quien"></b> · copia el enlace ahora: no se vuelve a mostrar.
+        <code id="nuevo-enlace"></code>
+        <button type="button" id="copiar">Copiar enlace</button>
+      </div>
+    </section>
+    <section class="tarjeta">
+      <h2>Enlaces</h2>
+      <div class="tabla"><table>
+        <thead><tr><th>Persona</th><th>Rol</th><th>Creado</th><th>Vence</th><th>Último acceso</th><th>Obs.</th><th></th></tr></thead>
+        <tbody id="lista"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+<script>
+  const API = '/api/revision';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const dia = (iso) => (iso ? new Date(iso).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
+  const pedir = async (ruta, opc = {}) => {
+    const r = await fetch(API + ruta, { ...opc, headers: opc.body ? { 'Content-Type': 'application/json' } : undefined, body: opc.body && JSON.stringify(opc.body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.error || `Error ${r.status}`), { estado: r.status });
+    return d;
+  };
+  const $ = (id) => document.getElementById(id);
+
+  async function inicio() {
+    let yo = null;
+    try { yo = await pedir('/yo'); } catch {}
+    if (!yo || yo.rol !== 'gestor') {
+      $('entrar').hidden = false; $('admin').hidden = true;
+      if (yo) $('e-entrar').textContent = `${yo.nombre} entró como revisor: para crear enlaces hace falta un gestor.`;
+      return;
+    }
+    $('entrar').hidden = true; $('admin').hidden = false;
+    cargar();
+  }
+  async function cargar() {
+    const ls = await pedir('/enlaces');
+    $('lista').innerHTML = ls.map((v) => {
+      const vencido = v.vence && new Date(v.vence) < new Date();
+      const off = v.revocado || vencido;
+      return `<tr class="${off ? 'off' : ''}"><td><b>${esc(v.nombre)}</b><br><small>${esc(v.empresa || '')}</small></td>
+        <td><span class="chip ${v.rol}">${v.rol === 'gestor' ? 'Gestor' : 'Revisor'}</span></td>
+        <td>${dia(v.creado)}<br><small>por ${esc(v.creado_por || '—')}</small></td>
+        <td>${v.revocado ? `Revocado<br><small>${dia(v.revocado)}</small>` : vencido ? 'Vencido' : v.vence ? dia(v.vence) : 'Sin vencimiento'}</td>
+        <td>${dia(v.ultimo_acceso)}</td><td>${v.observaciones}</td>
+        <td>${off ? '' : `<button type="button" data-revocar="${v.id}" data-nombre="${esc(v.nombre)}">Revocar</button>`}</td></tr>`;
+    }).join('') || '<tr><td colspan="7">Aún no hay enlaces.</td></tr>';
+    document.querySelectorAll('[data-revocar]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(`¿Revocar el enlace de ${b.dataset.nombre}? Ya no podrá entrar en modo revisión. Sus observaciones se conservan.`)) return;
+        await pedir(`/enlaces/${b.dataset.revocar}/revocar`, { method: 'POST' }); cargar();
+      };
+    });
+  }
+  $('f-entrar').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await pedir('/admin/entrar', { method: 'POST', body: { clave: e.target.clave.value } }); e.target.reset(); $('e-entrar').textContent = ''; inicio(); }
+    catch (err) { $('e-entrar').textContent = err.message; }
+  };
+  $('f-nuevo').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const r = await pedir('/enlaces', { method: 'POST', body: { nombre: f.nombre.value, empresa: f.empresa.value, rol: f.rol.value, dias: f.dias.value || null } });
+      $('nuevo').hidden = false; $('nuevo-quien').textContent = f.nombre.value; $('nuevo-enlace').textContent = r.enlace;
+      $('e-nuevo').textContent = ''; f.reset(); cargar();
+    } catch (err) { $('e-nuevo').textContent = err.message; }
+  };
+  $('copiar').onclick = async () => {
+    await navigator.clipboard.writeText($('nuevo-enlace').textContent);
+    $('copiar').textContent = 'Copiado';
+    setTimeout(() => { $('copiar').textContent = 'Copiar enlace'; }, 1500);
+  };
+  inicio();
+</script>
+</body>
+</html>

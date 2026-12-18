@@ -1,12 +1,13 @@
 // Servidor de producción (reemplaza a nginx, 15-dic-2026): sirve la página ya construida (dist/) y /api/unidades, que lee
 // las unidades de Almar en HubSpot con el token de la variable de entorno HUBSPOT_TOKEN (app privada de HubSpot, solo
 // lectura; se configura en Coolify y nunca llega al navegador). Las respuestas de HubSpot se guardan 5 minutos.
-// Sin dependencias: solo Node 20.
+// Observaciones de revisión en /api/revision/* (revision-api.js, con Postgres de DATABASE_URL). Única dependencia: pg.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { revision } from './revision-api.js';
 
 const RAIZ = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
 const PUERTO = Number(process.env.PORT || 80);
@@ -104,6 +105,7 @@ createServer(async (req, res) => {
       res.writeHead(estado, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(cuerpo);
     }
+    if (await revision(req, res, url)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     // como try_files de nginx: el archivo, o index.html para las rutas de la página
     const a = (await archivo(url.pathname)) ?? (await archivo('/index.html'));

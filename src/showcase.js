@@ -140,7 +140,7 @@ export function createShowcase({ setMode, units }) {
     secs.unidades.innerHTML = `
       <div class="units-plan">
         <p class="eyebrow">04 — Tipología · Tipo ${t.tipo}</p>
-        <img src="${planUrl(u0)}" alt="Plano del apartamento ${u0.n}, tipo ${t.tipo}">
+        <img src="${planUrl(u0)}" data-apto="${u0.t}-${u0.n}" alt="Plano del apartamento ${u0.n}, tipo ${t.tipo}">
         <p class="note">*Plano ilustrativo · apartamento ${u0.n} de la ${almar.torres[u0.t].nombre}</p>
       </div>
       <aside class="units-card">
