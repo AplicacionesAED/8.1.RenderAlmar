@@ -34,12 +34,15 @@
   .off{opacity:.45}
   a{color:var(--dorado)}
   .tabla{overflow-x:auto}
+  form.general .solo-personal{display:none}
+  tr.hijo td:first-child{padding-left:26px}
+  .chip.general{border-color:#8fc1d9;color:#8fc1d9}
 </style>
 </head>
 <body>
 <main>
   <h1>Almar · Enlaces de revisores</h1>
-  <p class="sub">Cada persona recibe su propio enlace. Con él entra al recorrido en modo revisión y sus observaciones quedan a su nombre. <a href="/">Ir al recorrido ›</a></p>
+  <p class="sub">El enlace personal es para una sola persona. El general sirve para un grupo: cada quien escribe su nombre al entrar y sus observaciones quedan a ese nombre. <a href="/">Ir al recorrido ›</a></p>
 
   <section class="tarjeta" id="entrar" hidden>
     <h2>Entrar como gestor</h2>
@@ -54,9 +57,10 @@
     <section class="tarjeta">
       <h2>Nuevo enlace</h2>
       <form id="f-nuevo">
-        <label>Nombre<input name="nombre" maxlength="120" required></label>
-        <label>Empresa<input name="empresa" maxlength="120" placeholder="AED, estudio, cliente…"></label>
-        <label>Rol<select name="rol"><option value="revisor">Revisor</option><option value="gestor">Gestor (AED)</option></select></label>
+        <label>Tipo<select name="tipo"><option value="personal">Personal (una persona)</option><option value="general">General (cada quien escribe su nombre)</option></select></label>
+        <label><span id="l-nombre">Nombre</span><input name="nombre" maxlength="120" required></label>
+        <label class="solo-personal">Empresa<input name="empresa" maxlength="120" placeholder="AED, estudio, cliente…"></label>
+        <label class="solo-personal">Rol<select name="rol"><option value="revisor">Revisor</option><option value="gestor">Gestor (AED)</option></select></label>
         <label>Vence en<select name="dias"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="365">1 año</option><option value="">Sin vencimiento</option></select></label>
         <button class="si">Crear enlace</button>
       </form>
@@ -100,20 +104,29 @@
     cargar();
   }
   async function cargar() {
-    const ls = await pedir('/enlaces');
+    const todos = await pedir('/enlaces');
+    // cada enlace general va seguido de las personas que entraron por él
+    const ls = todos.filter((v) => !v.grupo_id).flatMap((v) => [v, ...todos.filter((p) => p.grupo_id === v.id)]);
+    const porId = new Map(todos.map((v) => [v.id, v]));
     $('lista').innerHTML = ls.map((v) => {
+      const caido = (x) => x && (x.revocado || (x.vence && new Date(x.vence) < new Date()));
       const vencido = v.vence && new Date(v.vence) < new Date();
-      const off = v.revocado || vencido;
-      return `<tr class="${off ? 'off' : ''}"><td><b>${esc(v.nombre)}</b><br><small>${esc(v.empresa || '')}</small></td>
-        <td><span class="chip ${v.rol}">${v.rol === 'gestor' ? 'Gestor' : 'Revisor'}</span></td>
+      const off = caido(v) || caido(porId.get(v.grupo_id));
+      const quien = v.tipo === 'general' ? `<b>${esc(v.nombre)}</b><br><small>${v.personas} persona${v.personas === 1 ? '' : 's'} entraron</small>`
+        : `<b>${esc(v.nombre)}</b><br><small>${[esc(v.empresa || ''), v.grupo_id ? 'por enlace general' : ''].filter(Boolean).join(' · ')}</small>`;
+      return `<tr class="${off ? 'off' : ''}${v.grupo_id ? ' hijo' : ''}"><td>${quien}</td>
+        <td>${v.tipo === 'general' ? '<span class="chip general">General</span>' : `<span class="chip ${v.rol}">${v.rol === 'gestor' ? 'Gestor' : 'Revisor'}</span>`}</td>
         <td>${dia(v.creado)}<br><small>por ${esc(v.creado_por || '—')}</small></td>
         <td>${v.revocado ? `Revocado<br><small>${dia(v.revocado)}</small>` : vencido ? 'Vencido' : v.vence ? dia(v.vence) : 'Sin vencimiento'}</td>
         <td>${dia(v.ultimo_acceso)}</td><td>${v.observaciones}</td>
-        <td>${off ? '' : `<button type="button" data-revocar="${v.id}" data-nombre="${esc(v.nombre)}">Revocar</button>`}</td></tr>`;
+        <td>${off ? '' : `<button type="button" data-revocar="${v.id}" data-nombre="${esc(v.nombre)}" data-general="${v.tipo === 'general' ? 1 : ''}">Revocar</button>`}</td></tr>`;
     }).join('') || '<tr><td colspan="7">Aún no hay enlaces.</td></tr>';
     document.querySelectorAll('[data-revocar]').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm(`¿Revocar el enlace de ${b.dataset.nombre}? Ya no podrá entrar en modo revisión. Sus observaciones se conservan.`)) return;
+        const msg = b.dataset.general
+          ? `¿Revocar el enlace general «${b.dataset.nombre}»? Nadie más podrá entrar con él y quienes ya entraron pierden el acceso. Sus observaciones se conservan.`
+          : `¿Revocar el acceso de ${b.dataset.nombre}? Ya no podrá entrar en modo revisión. Sus observaciones se conservan.`;
+        if (!confirm(msg)) return;
         await pedir(`/enlaces/${b.dataset.revocar}/revocar`, { method: 'POST' }); cargar();
       };
     });
@@ -127,15 +140,20 @@
     e.preventDefault();
     const f = e.target;
     try {
-      const r = await pedir('/enlaces', { method: 'POST', body: { nombre: f.nombre.value, empresa: f.empresa.value, rol: f.rol.value, dias: f.dias.value || null } });
+      const r = await pedir('/enlaces', { method: 'POST', body: { tipo: f.tipo.value, nombre: f.nombre.value, empresa: f.empresa.value, rol: f.rol.value, dias: f.dias.value || null } });
       $('nuevo').hidden = false; $('nuevo-quien').textContent = f.nombre.value; $('nuevo-enlace').textContent = r.enlace;
-      $('e-nuevo').textContent = ''; f.reset(); cargar();
+      $('e-nuevo').textContent = ''; f.reset(); f.tipo.onchange({ target: f.tipo }); cargar();
     } catch (err) { $('e-nuevo').textContent = err.message; }
   };
   $('copiar').onclick = async () => {
     await navigator.clipboard.writeText($('nuevo-enlace').textContent);
     $('copiar').textContent = 'Copiado';
     setTimeout(() => { $('copiar').textContent = 'Copiar enlace'; }, 1500);
+  };
+  $('f-nuevo').tipo.onchange = (e) => {
+    $('f-nuevo').classList.toggle('general', e.target.value === 'general');
+    $('l-nombre').textContent = e.target.value === 'general' ? 'Nombre del enlace' : 'Nombre';
+    $('f-nuevo').nombre.placeholder = e.target.value === 'general' ? 'Ej.: Arquitectos, diciembre' : '';
   };
   inicio();
 </script>

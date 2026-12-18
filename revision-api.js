@@ -2,6 +2,8 @@
 // planos). Cada revisor entra con un enlace personal (/?rev=<clave>) que crea un gestor; el servidor guarda solo el hash de
 // la clave y la deja en una cookie (HttpOnly). Los gestores además cambian estados y crean o revocan enlaces. El primer
 // gestor entra en /revision/ con la clave de la variable REVISION_ADMIN (se configura en Coolify, no va en el repositorio).
+// Enlace general (18-dic-2026, pedido del usuario): un mismo enlace para un grupo; quien lo abre escribe su nombre y empresa y
+// queda como revisor propio (grupo_id = el enlace). Revocar o vencer el enlace general saca a todos los que entraron por él.
 // Base de datos: Postgres de la variable DATABASE_URL; las tablas se crean solas al arrancar.
 import pg from 'pg';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -34,7 +36,9 @@ const preparar = () => (listo ??= pool.query(`
   CREATE TABLE IF NOT EXISTS respuestas (
     id serial PRIMARY KEY, observacion_id int NOT NULL REFERENCES observaciones(id) ON DELETE CASCADE,
     revisor_id int NOT NULL REFERENCES revisores(id), autor text NOT NULL, texto text, estado text,
-    creado timestamptz NOT NULL DEFAULT now());`).catch((e) => { listo = null; throw e; }));
+    creado timestamptz NOT NULL DEFAULT now());
+  ALTER TABLE revisores ADD COLUMN IF NOT EXISTS tipo text NOT NULL DEFAULT 'personal';
+  ALTER TABLE revisores ADD COLUMN IF NOT EXISTS grupo_id int REFERENCES revisores(id);`).catch((e) => { listo = null; throw e; }));
 if (pool) preparar().catch((e) => console.error(new Date().toISOString(), 'Revisión: no se pudo preparar la base', e.message));
 
 // --- utilidades HTTP
@@ -64,13 +68,17 @@ const permitido = (id) => {
 };
 // intentos de la clave de administración: 10 por hora por IP
 const intentos = new Map();
+const registros = new Map(); // personas nuevas por enlace general: 20 por hora por IP
 const ip = (req) => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
 
+// vigente: sin revocar ni vencer, y si entró por un enlace general, que ese enlace también siga vigente
+const VIGENTE = `v.revocado IS NULL AND (v.vence IS NULL OR v.vence > now()) AND (v.grupo_id IS NULL OR EXISTS (SELECT 1 FROM revisores g
+  WHERE g.id = v.grupo_id AND g.revocado IS NULL AND (g.vence IS NULL OR g.vence > now())))`;
 async function quien(req) {
   const t = cookies(req)[COOKIE];
   if (!t) return null;
-  const { rows } = await pool.query(`UPDATE revisores SET ultimo_acceso = now() WHERE token_hash = $1 AND revocado IS NULL
-    AND (vence IS NULL OR vence > now()) RETURNING id, nombre, empresa, rol`, [hash(t)]);
+  const { rows } = await pool.query(`UPDATE revisores v SET ultimo_acceso = now() WHERE v.token_hash = $1 AND v.tipo = 'personal'
+    AND ${VIGENTE} RETURNING id, nombre, empresa, rol`, [hash(t)]);
   return rows[0] ?? null;
 }
 
@@ -96,14 +104,27 @@ export async function revision(req, res, url) {
     const r = p.slice('/api/revision/'.length).split('/');
     const m = req.method;
 
-    // entrar con el enlace personal: valida la clave y la deja en la cookie
+    // entrar con el enlace: el personal deja su clave en la cookie; el general pide nombre y empresa (registro) y crea la
+    // persona con una clave propia, que es la que queda en la cookie
     if (r[0] === 'entrar' && m === 'POST') {
-      const { token } = await leerCuerpo(req);
+      const b = await leerCuerpo(req), token = b.token;
       if (typeof token !== 'string' || token.length < 20 || token.length > 200) return json(res, 400, { error: 'Enlace inválido' }), true;
-      const { rows } = await pool.query(`UPDATE revisores SET ultimo_acceso = now() WHERE token_hash = $1 AND revocado IS NULL
-        AND (vence IS NULL OR vence > now()) RETURNING nombre, empresa, rol`, [hash(token)]);
-      if (!rows[0]) return json(res, 401, { error: 'El enlace no es válido o ya venció' }), true;
-      return json(res, 200, rows[0], { 'Set-Cookie': ponerCookie(req, token, 400 * 86400) }), true;
+      const { rows } = await pool.query(`SELECT v.id, v.nombre, v.empresa, v.rol, v.tipo, v.vence FROM revisores v WHERE v.token_hash = $1 AND ${VIGENTE}`, [hash(token)]);
+      const e = rows[0];
+      if (!e) return json(res, 401, { error: 'El enlace no es válido o ya venció' }), true;
+      if (e.tipo === 'personal') {
+        await pool.query('UPDATE revisores SET ultimo_acceso = now() WHERE id = $1', [e.id]);
+        return json(res, 200, { nombre: e.nombre, empresa: e.empresa, rol: e.rol }, { 'Set-Cookie': ponerCookie(req, token, 400 * 86400) }), true;
+      }
+      const nombre = texto(b.nombre, 120), empresa = texto(b.empresa, 120) || null;
+      if (!nombre) return json(res, 200, { registro: true, grupo: e.nombre }), true;
+      const a = ip(req), ahora = Date.now(), l = (registros.get(a) || []).filter((t) => ahora - t < 3600e3);
+      if (l.length >= 20) return json(res, 429, { error: 'Demasiados registros seguidos; intenta en un rato' }), true;
+      l.push(ahora); registros.set(a, l);
+      const propio = randomBytes(24).toString('base64url');
+      await pool.query(`INSERT INTO revisores (nombre, empresa, rol, token_hash, creado_por, vence, grupo_id, ultimo_acceso)
+        VALUES ($1, $2, 'revisor', $3, $4, $5, $6, now())`, [nombre, empresa, hash(propio), `Enlace general: ${e.nombre}`, e.vence, e.id]);
+      return json(res, 200, { nombre, empresa, rol: 'revisor' }, { 'Set-Cookie': ponerCookie(req, propio, 400 * 86400) }), true;
     }
     if (r[0] === 'salir' && m === 'POST') return json(res, 200, {}, { 'Set-Cookie': ponerCookie(req, '', 0) }), true;
     // primer gestor: clave de REVISION_ADMIN
@@ -188,25 +209,29 @@ export async function revision(req, res, url) {
       if (!gestor) return json(res, 403, { error: 'Solo gestores' }), true;
       const id = entero(r[1]);
       if (!r[1] && m === 'GET') {
-        const { rows } = await pool.query(`SELECT v.id, v.nombre, v.empresa, v.rol, v.creado, v.creado_por, v.vence, v.revocado, v.ultimo_acceso,
-          (SELECT count(*)::int FROM observaciones o WHERE o.revisor_id = v.id) AS observaciones
+        const { rows } = await pool.query(`SELECT v.id, v.nombre, v.empresa, v.rol, v.tipo, v.grupo_id, v.creado, v.creado_por, v.vence, v.revocado,
+          v.ultimo_acceso, (SELECT count(*)::int FROM observaciones o WHERE o.revisor_id = v.id) AS observaciones,
+          (SELECT count(*)::int FROM revisores p WHERE p.grupo_id = v.id) AS personas
           FROM revisores v WHERE v.creado_por IS DISTINCT FROM 'REVISION_ADMIN' ORDER BY v.creado DESC`);
         return json(res, 200, rows), true;
       }
       if (!r[1] && m === 'POST') {
         const b = await leerCuerpo(req);
-        const nombre = texto(b.nombre, 120), empresa = texto(b.empresa, 120) || null, rol = ROLES.includes(b.rol) ? b.rol : null;
+        const general = b.tipo === 'general';
+        const nombre = texto(b.nombre, 120), empresa = general ? null : texto(b.empresa, 120) || null;
+        const rol = general ? 'revisor' : ROLES.includes(b.rol) ? b.rol : null;
         const dias = b.dias === null || b.dias === '' || b.dias === undefined ? null : entero(b.dias);
         if (!nombre || !rol || (dias !== null && (dias < 1 || dias > 730))) return json(res, 400, { error: 'Revisa nombre, rol y vigencia' }), true;
         const token = randomBytes(24).toString('base64url');
-        const { rows } = await pool.query(`INSERT INTO revisores (nombre, empresa, rol, token_hash, creado_por, vence)
-          VALUES ($1,$2,$3,$4,$5, CASE WHEN $6::int IS NULL THEN NULL ELSE now() + make_interval(days => $6::int) END) RETURNING id`,
-          [nombre, empresa, rol, hash(token), yo.nombre, dias]);
+        const { rows } = await pool.query(`INSERT INTO revisores (nombre, empresa, rol, token_hash, creado_por, tipo, vence)
+          VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::int IS NULL THEN NULL ELSE now() + make_interval(days => $7::int) END) RETURNING id`,
+          [nombre, empresa, rol, hash(token), yo.nombre, general ? 'general' : 'personal', dias]);
         // la clave solo se muestra esta vez: en la base queda su hash
         return json(res, 201, { id: rows[0].id, enlace: `${origen(req)}/?rev=${token}` }), true;
       }
       if (id && r[2] === 'revocar' && m === 'POST') {
-        await pool.query('UPDATE revisores SET revocado = now() WHERE id = $1 AND revocado IS NULL', [id]);
+        // revocar un enlace general revoca también a quienes entraron por él
+        await pool.query('UPDATE revisores SET revocado = now() WHERE (id = $1 OR grupo_id = $1) AND revocado IS NULL', [id]);
         return json(res, 200, { ok: true }), true;
       }
     }

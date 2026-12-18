@@ -27,7 +27,10 @@ export async function iniciarRevision() {
   if (token) {
     q.delete('rev');
     history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
-    try { await pedir('/entrar', { method: 'POST', body: { token } }); } catch (e) { aviso(e.message); }
+    try {
+      const r = await pedir('/entrar', { method: 'POST', body: { token } });
+      if (r.registro) await registro(token, r.grupo); // enlace general: la persona escribe su nombre
+    } catch (e) { aviso(e.message); }
   }
   let yo;
   try { yo = await pedir('/yo'); } catch { return; } // sin acceso de revisión: la página sigue como siempre
@@ -282,6 +285,30 @@ export async function iniciarRevision() {
   if (interiorAbierto()) conectar(interiorAbierto()); // abierto desde la dirección antes de que cargara este módulo
   setInterval(() => { if (!document.hidden) recargar(); }, 120e3);
   recargar();
+}
+
+// enlace general: antes de entrar la persona escribe su nombre y empresa; sus observaciones quedan a ese nombre
+function registro(token, grupo) {
+  return new Promise((listo) => {
+    const f = document.createElement('form');
+    f.id = 'rev-form'; f.className = 'rev-registro';
+    f.innerHTML = `<h2>Revisión de Almar</h2>
+      <p class="rev-nota">Entraste con el enlace «${esc(grupo)}». Escribe tu nombre para que tus observaciones queden a tu nombre.</p>
+      <div class="rev-fila"><label>Nombre<input name="nombre" maxlength="120" autocomplete="name" required></label>
+        <label>Empresa<input name="empresa" maxlength="120" autocomplete="organization"></label></div>
+      <div class="rev-acciones"><button type="button" data-a="no">Ahora no</button><button type="submit" class="rev-si">Entrar</button></div>
+      <p class="rev-error" role="alert"></p>`;
+    document.body.append(f);
+    f.nombre.focus();
+    f.querySelector('[data-a="no"]').onclick = () => { f.remove(); listo(); };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await pedir('/entrar', { method: 'POST', body: { token, nombre: f.nombre.value, empresa: f.empresa.value } });
+        f.remove(); listo();
+      } catch (err) { f.querySelector('.rev-error').textContent = err.message; }
+    };
+  });
 }
 
 // captura en grande sobre la página: se cierra con ×, clic fuera de la imagen o Esc
